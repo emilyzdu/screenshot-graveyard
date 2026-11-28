@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { InitialPlanReads } from '../../api/initialPlanReads';
 import '../../ui/theme.css';
 import '../../ui/components.css';
 import '../../shell/shell.css';
@@ -15,6 +16,7 @@ export type CardChoice = 'make_notes' | 'add_calendar' | 'review_plan' | 'delive
 
 interface LiveProps {
   shot: Screenshot;
+  initialPlanReads?: InitialPlanReads;
   ghost: GhostView;
   initialChoice: CardChoice;
   onChanged: () => void;
@@ -24,7 +26,7 @@ interface LiveProps {
   onRevive: (state: RecordStatus['revive'], operationId: number | null) => void;
 }
 
-function LiveCard({ ghost, shot, initialChoice, onChanged, onArchived, onStatus, onActivity, onRevive }: LiveProps) {
+function LiveCard({ ghost, shot, initialChoice, initialPlanReads, onChanged, onArchived, onStatus, onActivity, onRevive }: LiveProps) {
   const provider = useProviderStatus();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveMessage, setArchiveMessage] = useState<string | null>(null);
@@ -54,7 +56,7 @@ function LiveCard({ ghost, shot, initialChoice, onChanged, onArchived, onStatus,
     refreshProvider={provider.refresh} onAnalysisChanged={onChanged}
     onConsentChanged={(consent) => onStatus({ consent })}
     onReviveChanged={(state, operationId) => onRevive(state ?? undefined, operationId)} />;
-  const plan = <ActionPlanPanel screenshotId={shot.screenshotId} providerMode={provider.mode}
+  const plan = <ActionPlanPanel initialPlanReads={initialPlanReads} screenshotId={shot.screenshotId} providerMode={provider.mode}
     onActivity={onActivity} showHistory canPlan={!!shot.analysis} emphasizeReview={initialChoice === 'review_plan'} />;
   const local = <details className="pw-local-drafts" open={showDrafts} onToggle={(event) => setShowDrafts(event.currentTarget.open)}>
     <summary>Workspace notes and calendar drafts</summary>

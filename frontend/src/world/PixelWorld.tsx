@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './world.css';
+import { createInitialPlanReads } from '../api/initialPlanReads';
 import { useWorldGallery } from './data/useWorldGallery';
 import { useWorldRecords } from './data/useWorldRecords';
 import { deriveGhostViews } from './model/ghostView';
@@ -66,10 +67,11 @@ export default function PixelWorld() {
   const slots = useRef(new Map<number, number>());
   const synthetic = gallery.mode !== 'live';
 
+  const initialPlanReads = useMemo(createInitialPlanReads, []);
   const targets = gallery.screenshots.filter((shot) => shot.state === 'active')
     .map((shot) => `${shot.screenshotId}:${shot.analysis ? 'yes' : 'no'}`).sort().join(',');
   const { records, loading: recordsLoading, error: recordsError, refresh: refreshRecords, update, watchRevive } =
-    useWorldRecords(targets, !synthetic && !gallery.loading, opened?.kind === 'card' ? opened.id : null, gallery.refresh);
+    useWorldRecords(targets, !synthetic && !gallery.loading, opened?.kind === 'card' ? opened.id : null, gallery.refresh, initialPlanReads);
   const byId = useMemo(() => new Map(gallery.screenshots.map((shot) => [shot.screenshotId, shot])), [gallery.screenshots]);
   const ghosts = useMemo(() => deriveGhostViews(gallery.screenshots).map((ghost) => {
     const shot = byId.get(ghost.id);
@@ -218,7 +220,7 @@ export default function PixelWorld() {
           {gallery.mode === 'fallback' && <p role="status">The workspace is unavailable. Return to the graveyard to retry.</p>}
           {card ? (
             cardGhost ? (
-              <ActionCard ghost={cardGhost} shot={cardShot} synthetic={synthetic} initialChoice={card.choice} onChanged={gallery.refresh}
+              <ActionCard initialPlanReads={initialPlanReads} ghost={cardGhost} shot={cardShot} synthetic={synthetic} initialChoice={card.choice} onChanged={gallery.refresh}
                 onArchived={() => {
                   setDiscoveryIds((ids) => ids.filter((id) => id !== card.id));
                   gallery.refresh(); close(); flash('archive');

@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getConsent, getOperation } from '../../api/ai';
+import type { InitialPlanReads } from '../../api/initialPlanReads';
 import { getActionPlan, getExecution, getLatestActionPlan } from '../../api/tools';
 import { planExecutions, type RecordStatus } from '../model/lifecycle';
 
-async function readPlan(id: number): Promise<RecordStatus | null> {
-  const latest = await getLatestActionPlan(id);
+async function readPlan(id: number, readers?: InitialPlanReads): Promise<RecordStatus | null> {
+  const latest = await (readers?.latest ?? getLatestActionPlan)(id);
   if (!latest.ok) return latest.status === 404 ? { planning: false } : null;
   if (!['successful', 'uncertain'].includes(latest.data.status) || latest.data.artifactId === null) {
     return { planning: latest.data.status === 'pending',
       planningOutcome: latest.data.status === 'failed' ? 'failed' : latest.data.status === 'uncertain' ? 'unknown' : undefined };
   }
-  const plan = await getActionPlan(latest.data.artifactId);
+  const plan = await (readers?.current ?? getActionPlan)(latest.data.artifactId);
   return plan.ok && plan.data.screenshotId === id ? { plan: plan.data, planning: false, planningOutcome: undefined } : null;
 }
 
-export function useWorldRecords(targets: string, enabled: boolean, openedId: number | null, onAnalysis: () => void) {
+export function useWorldRecords(targets: string, enabled: boolean, openedId: number | null, onAnalysis: () => void, initialPlanReads: InitialPlanReads) {
   const [records, setRecords] = useState<Record<number, RecordStatus>>({});
   const [loaded, setLoaded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function useWorldRecords(targets: string, enabled: boolean, openedId: num
         // Saved analysis and plans are authoritative. Consent lookups alone are
         // sufficient for untouched uploads until a user chooses to process one.
         const consent = analyzed === 'yes' ? null : await getConsent(id);
-        const plan = analyzed === 'yes' || (consent?.ok && consent.data) ? await readPlan(id) : {};
+        const plan = analyzed === 'yes' || (consent?.ok && consent.data) ? await readPlan(id, initialPlanReads) : {};
         if (!alive) return;
         if (consent && !consent.ok || !plan) failed = true;
         else checked.current.add(key);
@@ -69,7 +70,7 @@ export function useWorldRecords(targets: string, enabled: boolean, openedId: num
     };
     void load();
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [enabled, targets, revision, update]);
+  }, [enabled, targets, revision, update, initialPlanReads]);
 
   useEffect(() => {
     if (!enabled) return;

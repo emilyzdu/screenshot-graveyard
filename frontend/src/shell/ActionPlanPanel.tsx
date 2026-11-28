@@ -1,3 +1,4 @@
+import type { InitialPlanReads } from '../api/initialPlanReads';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { approveVersion, type ProviderMode, type VersionInfo } from '../api/ai';
 import {
@@ -167,7 +168,8 @@ function PlanHistory({ artifactId }: { artifactId: number }) {
  * exact tool arguments, review and edits, approval of the exact version, and a
  * separate Run per action. Every state shown comes from the server.
  */
-export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphasizeReview = false, canPlan = true, showHistory = false }: {
+export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphasizeReview = false, canPlan = true, showHistory = false, initialPlanReads }: {
+  initialPlanReads?: InitialPlanReads;
   screenshotId: number; providerMode: ProviderMode | 'unknown'; onActivity?: (activity: PlanActivity) => void; emphasizeReview?: boolean; canPlan?: boolean; showHistory?: boolean;
 }) {
   const [plan, setPlan] = useState<ActionPlan | null>(null);
@@ -207,8 +209,8 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
     setConfirmRun({});
   }, []);
 
-  const loadPlan = useCallback(async (artifactId: number) => {
-    const r = await getActionPlan(artifactId);
+  const loadPlan = useCallback(async (artifactId: number, read: (id: number) => ReturnType<typeof getActionPlan> = getActionPlan) => {
+    const r = await read(artifactId);
     if (!alive.current) return null;
     if (r.ok && r.data.artifactId === artifactId && r.data.screenshotId === screenshotId) {
       showPlan(r.data);
@@ -251,16 +253,16 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
   useEffect(() => {
     if (!enabled) return;
     void (async () => {
-      const r = await getLatestActionPlan(screenshotId);
+      const r = await (initialPlanReads?.latest ?? getLatestActionPlan)(screenshotId);
       if (!alive.current) return;
       if (!r.ok) {
         if (r.status !== 404) setStatus('The current plan could not be checked. Reopen the card to try again.');
         return;
       }
       if (r.data.status === 'pending') void follow(r.data.operationId);
-      else if (r.data.artifactId) void loadPlan(r.data.artifactId);
+      else if (r.data.artifactId) void loadPlan(r.data.artifactId, initialPlanReads?.current);
     })();
-  }, [enabled, screenshotId, follow, loadPlan]);
+  }, [enabled, screenshotId, follow, loadPlan, initialPlanReads]);
 
   const start = async (replan: boolean) => {
     setBusy(true);
