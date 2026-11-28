@@ -8,6 +8,7 @@ check remains `deploy/verify-build-context.sh`.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -148,3 +149,38 @@ def test_dockerfile_runs_the_guard_before_the_frontend_build():
     text = (REPO / "Dockerfile").read_text()
     assert "COPY deploy/verify-world-assets.mjs" in text
     assert "RUN node /app/deploy/verify-world-assets.mjs src && npm run build" in text
+
+ILLUSTRATED = "frontend/src/world/illustrated"
+
+
+def test_illustrated_runtime_imports_and_allowlist_match():
+    manifest_path = f"{ILLUSTRATED}/runtime-assets.json"
+    manifest = json.loads((REPO / manifest_path).read_text())
+    imported = set()
+    for source in (REPO / "frontend/src/world").rglob("*"):
+        if source.suffix not in {".ts", ".tsx"}:
+            continue
+        for asset in re.findall(r"""["'](?:\.\./illustrated/|\./illustrated/|\./(?=[^'"/]*\.webp["']))([^'"]+\.(?:png|webp))["']""", source.read_text()):
+            if (REPO / ILLUSTRATED / asset).is_file():
+                imported.add(asset)
+    assert set(manifest) == imported
+    rules = _dockerignore_rules()
+    assert not _excluded(manifest_path, rules)
+    assert all(not _excluded(f"{ILLUSTRATED}/{asset}", rules) for asset in manifest)
+    assert _excluded(f"{ILLUSTRATED}/private-screenshot.png", rules)
+    assert _excluded(f"{ILLUSTRATED}/unreviewed-room.webp", rules)
+    assert _excluded("art-source/environments/crypt.png", rules)
+
+
+@needs_node
+def test_guard_rejects_missing_or_empty_illustrations(tmp_path):
+    src = _tree(tmp_path, SYNTHETIC, _runtime(SYNTHETIC))
+    art = src / "world/illustrated"
+    art.mkdir()
+    assert _guard(src).returncode == 1
+    (art / "runtime-assets.json").write_text('["lumi.png"]')
+    assert "lumi.png" in _guard(src).stderr
+    (art / "lumi.png").touch()
+    assert "lumi.png" in _guard(src).stderr
+    (art / "lumi.png").write_bytes(b"nonempty")
+    assert _guard(src).returncode == 0

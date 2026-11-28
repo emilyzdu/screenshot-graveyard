@@ -23,6 +23,32 @@
 # subfolders (_source/) is not re-included; it is also excluded again below.
 !frontend/src/world/assets/*.png
 !frontend/src/world/assets/manifest.json
+# Exact illustrated runtime inputs. Keep originals and review media outside the image.
+!frontend/src/world/illustrated/runtime-assets.json
+!frontend/src/world/illustrated/approval_altar_interior.webp
+!frontend/src/world/illustrated/clock_tower_interior.webp
+!frontend/src/world/illustrated/crypt.webp
+!frontend/src/world/illustrated/ghost-new.webp
+!frontend/src/world/illustrated/ghost-plan.webp
+!frontend/src/world/illustrated/ghost-receipt.webp
+!frontend/src/world/illustrated/ghost-sleep.webp
+!frontend/src/world/illustrated/ghost-study.webp
+!frontend/src/world/illustrated/ghost-waiting.webp
+!frontend/src/world/illustrated/ghost-working.webp
+!frontend/src/world/illustrated/graveyard_clean_background.webp
+!frontend/src/world/illustrated/lumi-directional/lumi-east.png
+!frontend/src/world/illustrated/lumi-directional/lumi-north.png
+!frontend/src/world/illustrated/lumi-directional/lumi-portrait.png
+!frontend/src/world/illustrated/lumi-directional/lumi-south.png
+!frontend/src/world/illustrated/lumi-directional/lumi-west.png
+!frontend/src/world/illustrated/lumi-expressions/lumi-celebrating.png
+!frontend/src/world/illustrated/lumi-expressions/lumi-confused.png
+!frontend/src/world/illustrated/lumi-expressions/lumi-greeting.png
+!frontend/src/world/illustrated/lumi-expressions/lumi-sleeping.png
+!frontend/src/world/illustrated/lumi-idle-restored.png
+!frontend/src/world/illustrated/memory_library_interior.webp
+!frontend/src/world/illustrated/portal_hall.webp
+!frontend/src/world/illustrated/upload_well_interior.webp
 !deploy/verify-world-assets.mjs
 !frontend/public/*.svg
 

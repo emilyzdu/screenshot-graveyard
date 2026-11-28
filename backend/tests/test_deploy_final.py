@@ -6,6 +6,7 @@ Isolated temp filesystems and databases only; synthetic secrets; no live AI.
 
 from __future__ import annotations
 
+import json
 import hashlib
 import os
 import signal
@@ -243,6 +244,14 @@ def test_p1_4_every_tracked_source_file_that_the_build_needs_is_included():
     needed = [p for p in needed if not p.endswith((".test.ts", ".test.tsx")) and Path(p).name != "README"]
     # Pixel World source art is provenance, not a runtime input (P1-4b).
     needed = [p for p in needed if not p.startswith("frontend/src/world/assets/_source/")]
+    # Illustrated source can retain superseded room images. The separate
+    # manifest check verifies that every actual illustration import ships.
+    illustrated = "frontend/src/world/illustrated/"
+    manifest = json.loads((REPO / illustrated / "runtime-assets.json").read_text())
+    needed = [p for p in needed if not (
+        p.startswith(illustrated) and p.endswith((".png", ".webp"))
+        and p.removeprefix(illustrated) not in manifest
+    )]
     assert "backend/app/storage/file_store.py" in needed
     missing = [p for p in needed if _excluded(p, rules)]
     assert missing == [], missing

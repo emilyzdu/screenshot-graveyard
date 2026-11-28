@@ -31,3 +31,23 @@ const missing = runtime.filter((f) => { const p = join(assets, f); return !exist
 if (missing.length) fail(`${missing.length} of ${runtime.length} Pixel World runtime assets missing from the build context: ${missing.join(', ')}`);
 if (existsSync(join(assets, '_source'))) fail('source art (src/world/assets/_source) reached the build context');
 console.log(`OK: ${runtime.length} Pixel World runtime assets present`);
+
+// Check the illustrated runtime as well as the legacy Pixel World manifest above.
+const illustrated = join(world, 'illustrated');
+if (existsSync(illustrated)) {
+  let illustrations;
+  try {
+    illustrations = JSON.parse(readFileSync(join(illustrated, 'runtime-assets.json'), 'utf8'));
+  } catch {
+    fail('illustrated/runtime-assets.json is missing or invalid');
+  }
+  if (!Array.isArray(illustrations) || illustrations.length === 0 || illustrations.some(
+    (asset) => typeof asset !== 'string' || !/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:png|webp)$/.test(asset),
+  )) fail('illustrated/runtime-assets.json must list relative PNG and WebP paths');
+  const unavailable = illustrations.filter((asset) => {
+    const path = join(illustrated, asset);
+    return !existsSync(path) || !statSync(path).isFile() || statSync(path).size === 0;
+  });
+  if (unavailable.length) fail(`illustrated runtime assets missing or empty: ${unavailable.join(', ')}`);
+  console.log(`OK: ${illustrations.length} illustrated runtime assets present`);
+}
