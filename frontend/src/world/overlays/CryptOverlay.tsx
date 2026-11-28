@@ -57,7 +57,8 @@ export function CryptOverlay({ archived, synthetic, loading, onChanged, onRestor
   };
 
   return (
-    <div>
+    <section className="pw-crypt-panel" aria-label="Archive records" tabIndex={0}>
+      <h3>Archived screenshots</h3>
       {synthetic && <p>These resting screenshots are synthetic. Resurrection is available in a connected workspace.</p>}
       {loading ? <p role="status">Opening the Crypt…</p> : archived.length === 0 ? <p role="status">The Crypt is empty.</p> : (
         <ul className="pw-list" aria-label="Archived screenshots">
@@ -65,6 +66,6 @@ export function CryptOverlay({ archived, synthetic, loading, onChanged, onRestor
         </ul>
       )}
       {msg && <p role={msg.error ? 'alert' : 'status'}>{msg.text}</p>}
-    </div>
+    </section>
   );
 }

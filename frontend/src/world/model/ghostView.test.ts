@@ -13,6 +13,10 @@ describe('ghostView', () => {
     const views = deriveGhostViews([shot(1), shot(2, { state: 'archived' }), shot(3)]);
     expect(views.map((v) => v.id)).toEqual([1, 3]);
   });
+  it('renders repeated active metadata for the same screenshot ID once', () => {
+    const projections = deriveGhostViews([shot(1), shot(1), shot(2, { isDuplicate: true, duplicateOf: 1 })]);
+    expect(projections.map(({ id }) => id)).toEqual([1, 2]);
+  });
   it('places unanalyzed ghosts at the well and analyzed ones at the crossroads', () => {
     expect(deriveGhostViewM1(shot(1))).toMatchObject({ location: 'well', label: 'Not analyzed yet', badge: 'none' });
     expect(deriveGhostViewM1(shot(2, { analysis: analysis('Study/Knowledge') }))).toMatchObject({ location: 'crossroads', label: 'Analyzed', badge: 'book' });

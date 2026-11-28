@@ -161,6 +161,24 @@ describe('ActionPlanPanel', () => {
     expect(screen.queryByRole('button', { name: 'Approve this version' })).not.toBeInTheDocument();
   });
 
+  it('loads a saved clarification from an uncertain planning operation', async () => {
+    const onActivity = vi.fn();
+    tools.getLatestActionPlan.mockResolvedValue({ ok: false, status: 404 });
+    tools.requestActionPlan.mockResolvedValue({ ok: true, data: { operationId: 22, status: 'pending', artifactId: null } });
+    tools.getPlanOperation.mockResolvedValue({ ok: true, data: { operationId: 22, status: 'uncertain', artifactId: 7 } });
+    const clarification = plan({ decision: 'needs_clarification', actions: [], clarificationQuestion: 'Note or event?' });
+    tools.getActionPlan.mockResolvedValue({ ok: true, data: clarification });
+
+    render(<ActionPlanPanel screenshotId={3} providerMode="fake" onActivity={onActivity} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Plan actions' }));
+
+    expect(await screen.findByText('Note or event?')).toBeInTheDocument();
+    expect(onActivity).toHaveBeenCalledWith({ kind: 'planning', pending: true });
+    expect(onActivity).toHaveBeenCalledWith({ kind: 'plan', plan: clarification });
+    expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
+    expect(tools.executeAction).not.toHaveBeenCalled();
+  });
+
   it('explains missing details and keeps approval disabled', async () => {
     const p = plan({ approvalReadiness: { eligible: false, reasons: [{ field: 'a0.start_date', code: 'missing', message: 'Add a start date.' }], requiredAcknowledgements: [] } });
     p.actions[0].problems = [{ field: 'start_date', message: 'Add a start date.' }];

@@ -48,8 +48,9 @@ export function RecordRooms({ room, ghosts, records, loading, error, onRefresh, 
     : room === 'altar' ? ghosts.filter((ghost) => !withPlan.has(ghost.id)) : [];
 
   return (
-    <section className="pw-records" aria-label={room === 'portal' ? 'Approved actions and execution records' : 'Screenshot plans'}>
-      {room === 'portal' && <h3>Approved actions and execution records</h3>}
+    <section className="pw-records" aria-label={room === 'portal' ? 'Approved actions and execution records' : 'Screenshot plans'}
+      tabIndex={0}>
+      <h3>{{ calendar: 'Calendar plans', notes: 'Epitaphs and Notion plans', altar: 'Review action plans', portal: 'Execution records' }[room]}</h3>
       {room === 'notes' && <p>Study notes and Epitaphs stay in this workspace. Notion actions have their own plan and delivery record.</p>}
       {room === 'altar' && <p>Review the exact outgoing data, edit individual actions and approve the saved version.</p>}
       {loading && <p role="status">Loading screenshot records…</p>}
@@ -61,7 +62,13 @@ export function RecordRooms({ room, ghosts, records, loading, error, onRefresh, 
           <p className="pw-muted">Version {plan.versionNumber} · {ghost.label}</p>
           {room === 'notes' && ghost.epitaph && <q>{ghost.epitaph}</q>}
           {actions.map((action) => {
-            const last = executionFor(plan, action.tool);
+            const saved = executionFor(plan, action.tool);
+            const observed = records[ghost.id]?.execution;
+            const last = observed && observed.versionId === plan.versionId && observed.actionIndex === action.index
+              && observed.tool === action.tool
+              && (!saved || observed.executionId > saved.executionId ||
+                (observed.executionId === saved.executionId && (saved.status === 'reserved' || saved.status === 'executing')))
+              ? observed : saved;
             return <section key={action.index}>
               <strong>{String(action.arguments.title ?? action.arguments.subject ?? action.actionLabel)}</strong>
               {room === 'calendar' && <CalendarFields action={action} />}

@@ -1,11 +1,17 @@
 import { ConnectedApps } from '../../shell/ConnectedApps';
 
 export function PortalInfo({ synthetic }: { synthetic: boolean }) {
-  if (synthetic) return <p role="status">Simulated gallery preview. Connect and manage apps in a running workspace.</p>;
   return (
-    <div className="pw-portal-apps">
-      <p>Send an approved action with its own Run confirmation. Gmail creates drafts.</p>
-      <ConnectedApps />
-    </div>
+    <section className="pw-portal-apps" aria-label="App connections" tabIndex={0}>
+      <h3>Connected apps</h3>
+      {synthetic ? (
+        <p role="status">Demo preview. Switch to your workspace to manage app connections.</p>
+      ) : (
+        <>
+          <p>Each approved action needs its own Run confirmation. Gmail creates drafts.</p>
+          <ConnectedApps />
+        </>
+      )}
+    </section>
   );
 }

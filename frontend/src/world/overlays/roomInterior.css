@@ -1,0 +1,222 @@
+.pw-room-interior {
+  --room-gold: #f7d49b;
+  --room-edge: #b78b69;
+  --room-inset: clamp(.85rem, 2.7vw, 2.75rem);
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: .75rem;
+  padding: var(--room-inset);
+  background: #140d24;
+}
+.pw-room-interior:focus { outline: none; }
+
+.pw-interior-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+.pw-interior-scene__art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: max(100cqw, calc(100cqh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+}
+.pw-interior-scene__art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.pw-interior-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #0f0a2199, transparent 21% 62%, #160e2a25 75%, #100a2199);
+}
+.pw-interior-scene__lumi {
+  position: absolute;
+  z-index: 1;
+  left: var(--room-lumi-x, 49%);
+  top: var(--room-lumi-y, 80%);
+  transform: scale(var(--room-lumi-scale, 2.1));
+  transform-origin: 0 0;
+}
+.pw-interior-scene__lumi .pw-lumi-spatial__shadow { opacity: .62; }
+.pw-interior-scene__lumi .pw-lumi-spatial__light { opacity: .73; }
+
+.pw-room-interior__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: .75rem;
+}
+.pw-room-interior__header h2 {
+  padding: .45rem 1.1rem .53rem;
+  border: 1px solid var(--room-edge);
+  border-radius: .7rem;
+  background: linear-gradient(145deg, #322142, #1a102de8);
+  box-shadow: 0 3px 18px #13082198;
+  color: var(--room-gold);
+  font: 700 clamp(1.55rem, 3vw, 2.4rem)/1 var(--pw-display);
+}
+.pw-room-interior__return {
+  min-height: 2.75rem;
+  border-color: var(--room-edge);
+  background: #251834f5;
+  color: #ffe2ad;
+}
+
+.pw-room-interior__panels {
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, min(31%, 25rem)));
+  align-items: end;
+  justify-content: space-between;
+  min-height: 0;
+  gap: .75rem;
+}
+.pw-room-interior[data-interior='upload'] {
+  --room-lumi-x: 36%;
+  --room-lumi-y: 85%;
+  background: radial-gradient(ellipse at 50% 42%, #28183e, #140d24 83%);
+}
+[data-interior='upload'] .pw-room-interior__panels {
+  grid-template-columns: minmax(0, min(37%, 27rem));
+  justify-content: end;
+}
+[data-interior='calendar'] {
+  --room-lumi-x: 43%;
+  --room-lumi-y: 86%;
+  --room-lumi-scale: 1.95;
+}
+[data-interior='notes'] {
+  --room-lumi-x: 53%;
+  --room-lumi-y: 87%;
+  --room-lumi-scale: 1.9;
+}
+[data-interior='altar'] {
+  --room-lumi-x: 46%;
+  --room-lumi-y: 86%;
+  --room-lumi-scale: 1.95;
+}
+[data-interior='crypt'] {
+  --room-lumi-x: 48%;
+  --room-lumi-y: 88%;
+  --room-lumi-scale: 1.85;
+}
+:is([data-interior='calendar'], [data-interior='altar'], [data-interior='crypt']) .pw-room-interior__panels {
+  grid-template-columns: minmax(0, min(39%, 29rem));
+  justify-content: end;
+}
+[data-interior='notes'] .pw-room-interior__panels { grid-template-columns: repeat(2, minmax(0, min(31%, 26rem))); }
+.pw-crypt-panel, .pw-library-notes { overflow-wrap: anywhere; }
+.pw-room-interior__panels > p { grid-column: 1 / -1; }
+.pw-room-interior__panels > :is(.pw-portal-apps, .pw-records, .pw-upload, .pw-library-notes, .pw-crypt-panel) {
+  max-height: min(39svh, 25rem);
+  min-width: 0;
+  margin: 0;
+  padding: .92rem 1.05rem 1.03rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #a98ac1 #211531;
+  border: 1px solid var(--room-edge);
+  border-radius: .85rem;
+  background: linear-gradient(142deg, #2b1a41fa, #191126f5);
+  box-shadow: 0 0 0 3px #241536bb, 0 15px 32px #0e071caa, inset 0 1px 0 #eec79830;
+  color: #f1e5fa;
+  font-size: .88rem;
+}
+.pw-room-interior__panels .pw-upload > p { margin-bottom: .65rem; }
+.pw-room-interior__panels h3 {
+  margin: 0 0 .62rem;
+  color: var(--room-gold);
+  font: 700 1.6rem/1 var(--pw-display);
+}
+.pw-room-interior__panels .pw-empty {
+  margin: 0;
+  padding: .65rem .75rem;
+  border-style: solid;
+  background: #5a3a691f;
+}
+.pw-room-interior__panels .pw-portal-apps .sg-apps {
+  gap: .4rem;
+  margin: .65rem 0 0;
+}
+.pw-room-interior__panels .sg-apps > li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-areas: "emblem app controls" "emblem status controls";
+  align-items: center;
+  gap: .2rem .45rem;
+  padding: .43rem .5rem;
+}
+.pw-room-interior__panels .sg-apps > li::before { grid-area: emblem; width: 1.5rem; height: 1.5rem; }
+.pw-room-interior__panels .sg-apps > li > strong { grid-area: app; }
+.pw-room-interior__panels .sg-apps > li > .pw-badge-text {
+  grid-area: status;
+  justify-self: start;
+  padding: .05rem .32rem;
+  font-size: .76rem;
+}
+.pw-room-interior__panels .sg-apps > li > .pw-muted { grid-column: 2 / -1; }
+.pw-room-interior__panels .sg-apps > li > .pw-row {
+  grid-area: controls;
+  justify-content: flex-end;
+  max-width: 8rem;
+}
+.pw-room-interior__panels .pw-room-record + .pw-room-record { margin-top: .65rem; }
+
+@media (max-width: 760px), (max-height: 530px) {
+  .pw-room-interior {
+    --room-scene-height: clamp(15rem, min(48svh, 64vw), 26rem);
+    display: block;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 4.25rem;
+  }
+  .pw-interior-scene {
+    inset: 0 0 auto;
+    height: var(--room-scene-height);
+  }
+  .pw-interior-scene::after { background: linear-gradient(180deg, #0f0a2170, transparent 28% 73%, #140d24); }
+  .pw-interior-scene__lumi { transform: scale(1.32); }
+  .pw-room-interior__header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: .65rem var(--room-inset);
+    background: linear-gradient(#140d24bd, transparent);
+  }
+  .pw-room-interior__header h2 { padding-inline: .58rem; }
+  .pw-room-interior__return { font-size: .82rem; }
+  .pw-room-interior__panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    margin-top: calc(var(--room-scene-height) - 5rem);
+    padding: 0 var(--room-inset) var(--room-inset);
+  }
+  .pw-room-interior__panels > :is(.pw-portal-apps, .pw-records, .pw-upload, .pw-library-notes, .pw-crypt-panel) { max-height: none; overflow: visible; }
+  .pw-room-interior[data-interior='upload'] {
+    --room-scene-height: clamp(15rem, min(48svh, 97vw), 28rem);
+  }
+  :is([data-interior='upload'], [data-interior='calendar'], [data-interior='altar'], [data-interior='crypt']) .pw-room-interior__panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is([data-interior='calendar'], [data-interior='notes'], [data-interior='altar'], [data-interior='crypt']) {
+    --room-scene-height: clamp(15rem, min(48svh, 77vw), 27rem);
+  }
+  [data-interior='notes'] .pw-room-interior__panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 565px) {
+  .pw-room-interior__panels, [data-interior='notes'] .pw-room-interior__panels { grid-template-columns: 1fr; }
+}

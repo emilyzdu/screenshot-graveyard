@@ -1,0 +1,117 @@
+.lumi-studio {
+  padding: clamp(1rem, 3vw, 2.6rem);
+  background: radial-gradient(ellipse at 40% 0%, #201734, #100c1b 64%);
+}
+.lumi-studio__header, .lumi-studio__workspace {
+  max-width: 82rem;
+  margin-inline: auto;
+}
+.lumi-studio__header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.35rem;
+}
+.lumi-studio__header a { font-size: .83rem; text-underline-offset: .2em; }
+.lumi-studio__header h1 {
+  margin: .28rem 0;
+  color: #faedff;
+  font: 700 clamp(2.25rem, 4.6vw, 4.1rem)/.96 var(--pw-display);
+}
+.lumi-studio__header p { color: var(--pw-muted); font-size: .9rem; }
+.lumi-studio__workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  align-items: start;
+  gap: 1rem;
+}
+.lumi-studio__preview, .lumi-studio__controls {
+  background: #181122;
+  border: 1px solid #544060;
+  border-radius: 14px;
+}
+.lumi-studio__preview { overflow: hidden; }
+.lumi-studio__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .65rem .85rem;
+}
+.lumi-studio__bar label { display: flex; align-items: center; gap: .6rem; }
+.lumi-studio__bar label, .lumi-studio__controls { color: var(--pw-muted); font-size: .84rem; }
+.lumi-studio select {
+  min-width: 0;
+  min-height: 2.28rem;
+  padding: .25rem .45rem;
+  color: var(--pw-paper);
+  background: #271b38;
+  border: 1px solid #705486;
+  border-radius: 7px;
+}
+.lumi-studio .pw-btn { font-size: .82rem; }
+.lumi-studio__stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-block: 1px solid #544060;
+  background: #151321;
+}
+.lumi-studio__stage[data-background='dark'] { background: radial-gradient(ellipse at 50% 65%, #30273b, #1b1826 69%); }
+.lumi-studio__stage[data-background='light'] { background: radial-gradient(ellipse at 50% 65%, #f1e9e1, #d8cfd7 86%); }
+.lumi-studio__stage[data-background='checker'] {
+  background: repeating-conic-gradient(#c8bed3 0% 25%, #e8e0ee 0% 50%) 0 0 / 32px 32px;
+}
+.lumi-studio__anchor {
+  position: absolute;
+  left: 50%;
+  top: 77%;
+  width: 1px;
+  height: 1px;
+  transform: scale(var(--studio-scale));
+  transform-origin: 0 0;
+}
+.lumi-studio__stage[data-enlarged='true'] .lumi-studio__anchor { top: 72%; }
+.lumi-studio__inspection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem 1rem;
+  margin: 0;
+  padding: .8rem 1rem 1rem;
+}
+.lumi-studio__inspection dt { color: var(--pw-muted); font-size: .75rem; }
+.lumi-studio__inspection dd { margin: 0; font-size: .87rem; overflow-wrap: anywhere; }
+.lumi-studio__notes { grid-column: 1 / -1; border-top: 1px solid #483651; padding-top: .65rem; }
+.lumi-studio__controls { padding: .7rem .85rem .85rem; }
+.lumi-studio__controls fieldset { min-width: 0; margin: 0 0 .6rem; padding: .52rem 0 0; border: 0; }
+.lumi-studio__controls fieldset + fieldset { border-top: 1px solid #493652; }
+.lumi-studio__controls fieldset:last-child { margin-bottom: 0; }
+.lumi-studio__controls legend { padding: 0 .42rem 0 0; color: #fae8cd; font-weight: 650; }
+.lumi-studio__controls label:not(.lumi-studio__toggle) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .15rem .6rem;
+  margin-bottom: .4rem;
+}
+.lumi-studio__controls select, .lumi-studio__controls input[type='range'] { grid-column: 1 / -1; width: 100%; }
+.lumi-studio__controls input { accent-color: #d2aaf4; }
+.lumi-studio__controls output { color: #f8eafc; font-variant-numeric: tabular-nums; }
+.lumi-studio__buttons, .lumi-studio__toggles { display: flex; flex-wrap: wrap; gap: .4rem .75rem; margin-bottom: .44rem; }
+.lumi-studio__toggle { display: inline-flex; align-items: center; gap: .26rem; }
+.lumi-studio__toggle input { margin: 0; }
+.lumi-studio__swatch { display: inline-block; width: .67rem; height: .67rem; border-radius: 50%; }
+.lumi-studio__controls .lumi-studio__progress { margin-top: .38rem; color: #f5dba8; }
+@media (max-width: 800px) {
+  .lumi-studio__workspace { grid-template-columns: 1fr; }
+  .lumi-studio__controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; }
+  .lumi-studio__controls fieldset + fieldset { border-top: 0; }
+}
+@media (max-width: 450px) {
+  .lumi-studio__header { align-items: start; flex-direction: column; }
+  .lumi-studio__controls { grid-template-columns: 1fr; }
+  .lumi-studio__bar label { align-items: start; flex-direction: column; gap: .2rem; }
+}

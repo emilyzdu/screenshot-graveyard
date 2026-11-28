@@ -6,9 +6,12 @@ import { planExecutions, type RecordStatus } from '../model/lifecycle';
 async function readPlan(id: number): Promise<RecordStatus | null> {
   const latest = await getLatestActionPlan(id);
   if (!latest.ok) return latest.status === 404 ? { planning: false } : null;
-  if (latest.data.artifactId === null) return { planning: latest.data.status === 'pending' };
+  if (!['successful', 'uncertain'].includes(latest.data.status) || latest.data.artifactId === null) {
+    return { planning: latest.data.status === 'pending',
+      planningOutcome: latest.data.status === 'failed' ? 'failed' : latest.data.status === 'uncertain' ? 'unknown' : undefined };
+  }
   const plan = await getActionPlan(latest.data.artifactId);
-  return plan.ok ? { plan: plan.data, planning: false } : null;
+  return plan.ok && plan.data.screenshotId === id ? { plan: plan.data, planning: false, planningOutcome: undefined } : null;
 }
 
 export function useWorldRecords(targets: string, enabled: boolean, openedId: number | null, onAnalysis: () => void) {
@@ -81,27 +84,41 @@ export function useWorldRecords(targets: string, enabled: boolean, openedId: num
           const id = Number(key);
           if (id === current || !alive) continue;
           const opId = watchedRevive.current.get(id);
-          const inFlight = state.execution ?? planExecutions(state.plan).find((e) => e.status === 'reserved' || e.status === 'executing');
+          const executions = new Map(planExecutions(state.plan).map((e) => [e.executionId, e]));
+          if (state.execution) executions.set(state.execution.executionId, state.execution);
+          const inFlight = [...executions.values()].find((e) => e.status === 'reserved' || e.status === 'executing');
           if (opId !== undefined) {
             const result = await getOperation(opId);
             if (!alive) return;
+            if (!result.ok && result.status !== 404 || result.ok && (result.data.operationId !== opId || result.data.kind !== 'classify')) {
+              if (watchedRevive.current.get(id) === opId && live.current.openedId !== id) update(id, { revive: 'unknown' });
+              continue;
+            }
+            if (result.ok && result.data.status === 'pending' && watchedRevive.current.get(id) === opId && live.current.openedId !== id) update(id, { revive: 'analyzing' });
             if (result.ok && result.data.status !== 'pending' && watchedRevive.current.get(id) === opId) {
               watchedRevive.current.delete(id);
               if (result.data.status === 'successful') onAnalysis();
               update(id, { revive: result.data.status === 'failed' ? 'failed' : result.data.status === 'uncertain' ? 'unknown' : undefined });
             } else if (!result.ok && result.status === 404 && watchedRevive.current.get(id) === opId) {
-              watchedRevive.current.delete(id);
-              update(id, { revive: undefined });
+              update(id, { revive: 'unknown' });
             }
           }
           const executing = inFlight?.status === 'reserved' || inFlight?.status === 'executing';
           if (state.planning || executing) {
             const result = executing ? await getExecution(inFlight.executionId) : null;
             if (!alive) return;
-            if (result?.ok && live.current.openedId !== id) update(id, { execution: result.data });
-            if (state.planning || (result?.ok && result.data.status !== 'reserved' && result.data.status !== 'executing')) {
+            const exact = result?.ok && result.data.executionId === inFlight?.executionId && result.data.versionId === inFlight.versionId
+              && result.data.actionIndex === inFlight.actionIndex && result.data.tool === inFlight.tool;
+            if (live.current.openedId !== id && inFlight) {
+              if (exact) update(id, { execution: result.data, executionStatusUnknown: false });
+              else update(id, { executionStatusUnknown: true });
+            }
+            if (state.planning || (exact && result.data.status !== 'reserved' && result.data.status !== 'executing')) {
               const plan = await readPlan(id);
-              if (alive && plan && live.current.openedId !== id) update(id, plan);
+              if (alive && live.current.openedId !== id) {
+                if (plan) update(id, plan);
+                else if (state.planning) update(id, { planningOutcome: 'unknown' });
+              }
             }
           }
         }

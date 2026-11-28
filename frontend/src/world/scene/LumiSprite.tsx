@@ -1,5 +1,10 @@
-import { forwardRef, useId } from 'react';
+import { forwardRef, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { expressions, type CharacterState } from '../lumi/character';
+import type { Facing } from '../lumi/lumiController';
+import { assetUrl, auraPalettes, cues, expressionRegistry } from '../lumi/expressions';
+import { expressionKey, type GreetingEffect } from '../lumi/workflow';
+import '../lumi/expressionArt.css';
+import { LUMI_DIRECTIONS, LUMI_POSES, poseOffsets, type LumiArtVariant, type LumiPose } from '../lumi/poseAssets';
 
 export function LumiArt({ className }: { className?: string }) {
   const id = useId();
@@ -46,12 +51,126 @@ export function LumiArt({ className }: { className?: string }) {
   );
 }
 
-export const LumiSprite = forwardRef<HTMLDivElement, { expression?: CharacterState }>(function LumiSprite({ expression }, ref) {
+export function SpatialArt({ loaded, children, facing, lightAt, shadow = true, light = true }: {
+  loaded: boolean;
+  children: ReactNode;
+  facing?: Facing;
+  lightAt?: { x: number; y: number };
+  shadow?: boolean;
+  light?: boolean;
+}) {
   return (
-    <div ref={ref} className="pw-lumi" data-facing="down" data-state={expression ?? 'idle'} data-testid={expression ? undefined : 'lumi'} role="img" aria-label={expression ? `Lumi, ${expression}` : 'Lumi, the lantern ghost'}>
-      <LumiArt className="pw-lumi__art" />
-      <span className="pw-lumi__expression" aria-hidden="true">{expression && expressions[expression]}</span>
-      <span className="pw-lumi__particles" aria-hidden="true">✧ <i>·</i> ✦</span>
+    <>
+      {!loaded && <LumiArt className="pw-lumi__art" />}
+      <div className="pw-lumi-spatial" data-ready={loaded} data-pose={facing}>
+        {loaded && <>
+          {shadow && <span className="pw-lumi-spatial__shadow" aria-hidden="true" />}
+          {light && <span className="pw-lumi-spatial__light" aria-hidden="true"
+            style={lightAt ? { left: lightAt.x - 22.5, top: lightAt.y - 2 } : undefined} />}
+        </>}
+        <div className="pw-lumi-spatial__hover">
+          {facing ? <div className="pw-lumi-spatial__lean">{children}</div> : children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function RestoredIdleArt({ spatial }: { spatial: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  // Resolve at runtime through Vite's source tree, outside the production asset graph.
+  const previewPath = '../illustrated/lumi-idle-restored.png';
+  const source = new URL(previewPath, import.meta.url).href;
+
+  const sprite = (
+    <img className="pw-lumi__restored" src={source} alt="" draggable={false} hidden={!loaded}
+      onLoad={() => setLoaded(true)} onError={() => setLoaded(false)} />
+  );
+  if (spatial) return <SpatialArt loaded={loaded}>{sprite}</SpatialArt>;
+  return (
+    <>
+      {!loaded && <LumiArt className="pw-lumi__art" />}
+      {sprite}
+    </>
+  );
+}
+
+function DirectionalArt({ facing, selected, effects }: { facing: Facing; selected: LumiPose | undefined; effects: boolean }) {
+  const [ready, setReady] = useState<Partial<Record<string, boolean>>>({});
+  const poses = LUMI_DIRECTIONS.map((direction) => LUMI_POSES[direction]);
+  if (selected) poses.push(selected);
+  const pose = selected && ready[selected.file] ? selected : LUMI_POSES[facing];
+  const { lightX, lightY } = poseOffsets(pose);
+  const scale = pose.visual[1] / pose.native[1];
+  return (
+    <SpatialArt loaded={ready[pose.file] === true} facing={pose.facing} lightAt={{ x: lightX, y: lightY }}>
+      {effects && ready[pose.file] && <span className="pw-lumi-expression-aura" aria-hidden="true"
+        style={{ left: (pose.lantern[0] - pose.ground[0]) * scale, top: (pose.lantern[1] - pose.ground[1]) * scale }} />}
+      {poses.map((frame) => {
+        const { left, top } = poseOffsets(frame);
+        return (
+          <img key={frame.file} className="pw-lumi__restored pw-lumi__directional" data-facing-art={frame.facing}
+            src={assetUrl(frame)} alt="" draggable={false} width={frame.native[0]} height={frame.native[1]}
+            style={{ left, top, width: frame.visual[0], height: frame.visual[1] }}
+            hidden={frame !== pose || !ready[frame.file]}
+            onLoad={() => setReady((current) => current[frame.file] ? current : { ...current, [frame.file]: true })} />
+        );
+      })}
+    </SpatialArt>
+  );
+}
+
+interface LumiSpriteProps {
+  expression?: CharacterState;
+  artVariant?: LumiArtVariant;
+  artPaused?: boolean;
+  visualFacing?: Facing;
+  reactionAt?: number;
+  greetingEffect?: GreetingEffect;
+  world?: boolean;
+}
+
+export const LumiSprite = forwardRef<HTMLDivElement, LumiSpriteProps>(function LumiSprite({
+  expression = 'idle', artVariant = 'directional', artPaused, visualFacing = 'down', reactionAt, greetingEffect, world,
+}, ref) {
+  const state = expressionKey(expression);
+  const config = expressionRegistry[state];
+  const scoped = artVariant === 'directional' && state !== 'idle';
+  const elapsed = useMemo(() => reactionAt === undefined ? 0 : Math.max(0, performance.now() - reactionAt), [reactionAt]);
+  const pose = scoped ? config.pose : undefined;
+  const facing = pose?.facing ?? visualFacing;
+  const anchors = pose ?? LUMI_POSES[facing];
+  const scale = anchors.visual[1] / anchors.native[1];
+  const palette = auraPalettes[config.palette];
+  const style = scoped ? {
+    '--lumi-aura': palette.color,
+    '--lumi-accent': palette.accent,
+    '--lumi-intensity': config.intensity,
+    '--lumi-hover': `${config.motion.period}ms`,
+    '--lumi-breathe': '7100ms',
+    '--lumi-effect': `${config.previewMs}ms`,
+    '--lumi-lift': `${-config.motion.lift}px`,
+    '--lumi-tilt': `${facing === 'left' ? -config.motion.tilt : config.motion.tilt}deg`,
+    '--lumi-lantern-x': `${(anchors.lantern[0] - anchors.ground[0]) * scale}px`,
+    '--lumi-lantern-y': `${(anchors.lantern[1] - anchors.ground[1]) * scale}px`,
+    '--lumi-elapsed': `${-elapsed}ms`,
+  } as CSSProperties : undefined;
+  return (
+    <div ref={ref} className="pw-lumi" data-facing={visualFacing} data-state={expression} data-testid={world ? 'lumi' : undefined}
+      data-art-paused={import.meta.env.DEV && artPaused ? 'true' : undefined}
+      role="img" aria-label={`Lumi, ${config.label.toLowerCase()}`}>
+      <div className={scoped ? 'pw-lumi-expression-art' : undefined} data-behavior={scoped ? config.behavior : undefined} style={style}>
+        {artVariant === 'directional' && <DirectionalArt facing={visualFacing} selected={pose} effects={scoped} />}
+        {import.meta.env.DEV && (artVariant === 'restored' || artVariant === 'spatial') &&
+          <RestoredIdleArt spatial={artVariant === 'spatial'} />}
+        {artVariant === 'svg' && <LumiArt className="pw-lumi__art" />}
+        {scoped && cues[config.effect].length > 0 && (
+          <span key={reactionAt ?? state} className="pw-lumi-expression-effect" data-effect={config.effect} data-greeting-effect={state === 'greeting' ? greetingEffect : undefined} aria-hidden="true">
+            {cues[config.effect].map((glyph, index) => <i key={index}>{glyph}</i>)}
+          </span>
+        )}
+        {artVariant === 'svg' && <span className="pw-lumi__expression" aria-hidden="true">{expressions[expression]}</span>}
+      </div>
     </div>
   );
 });

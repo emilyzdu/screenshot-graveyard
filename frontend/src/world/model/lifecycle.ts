@@ -27,6 +27,9 @@ export interface RecordStatus {
   consent?: boolean;
   plan?: ActionPlan;
   planning?: boolean;
+  planningOutcome?: 'failed' | 'unknown';
+  executionRejected?: boolean;
+  executionStatusUnknown?: boolean;
   revive?: 'analyzing' | 'failed' | 'unknown';
   execution?: Execution;
   dispatchUnconfirmed?: boolean;
@@ -49,6 +52,7 @@ export function ghostStage(shot: Screenshot, status: RecordStatus | undefined, f
   const plan = status?.plan;
   const executions = planExecutions(plan);
   const active = status?.execution;
+  if (status?.executionStatusUnknown) return 'unknown';
   if (active?.status === 'executing' || executions.some((e) => e.status === 'executing')) return 'executing';
   if (active?.status === 'reserved' || executions.some((e) => e.status === 'reserved')) return 'pending';
   if (status?.dispatchUnconfirmed || active?.status === 'unknown' || executions.some((e) => e.status === 'unknown')) return 'unknown';
@@ -56,6 +60,8 @@ export function ghostStage(shot: Screenshot, status: RecordStatus | undefined, f
   if (status?.revive === 'unknown') return 'unknown';
   if (status?.revive === 'failed') return 'failed';
   if (fresh) return 'new';
+  if (status?.planningOutcome === 'unknown') return 'unknown';
+  if (status?.planningOutcome === 'failed') return 'failed';
   if (status?.planning) return 'planning';
   if (plan) {
     if (plan.decision === 'needs_clarification' || plan.actions.some((a) => a.enabled && a.problems.length > 0)) return 'clarification';

@@ -1,5 +1,5 @@
 export type LocationId = 'tower' | 'crypt' | 'well' | 'altar' | 'library' | 'portal';
-export type OverlayId = 'upload' | 'calendar' | 'notes' | 'altar' | 'crypt' | 'portal' | 'queue' | 'settings';
+export type OverlayId = 'upload' | 'calendar' | 'notes' | 'altar' | 'crypt' | 'portal' | 'queue' | 'settings' | 'lumi';
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Point { x: number; y: number }
 

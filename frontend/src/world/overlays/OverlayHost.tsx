@@ -1,22 +1,27 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { backdrops, roomIllustrations } from '../illustrated/art';
+import { backdrops } from '../illustrated/art';
 import type { OverlayId } from '../model/locations';
-import type { LumiActivity, LumiReaction } from '../lumi/character';
+import { expressionRegistry } from '../lumi/expressions';
+import { expressionKey, type GreetingEffect } from '../lumi/workflow';
+import type { CharacterState } from '../lumi/character';
 import { LumiSprite } from '../scene/LumiSprite';
+import './roomInterior.css';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
-const ROOMS = new Set(['upload', 'calendar', 'notes', 'altar', 'portal', 'crypt']);
 
-export function OverlayHost({ kind, title, label, onClose, onBack, children, expression }: {
+export function OverlayHost({ kind, title, label, onClose, onBack, children, expression, reactionAt, greetingEffect, companionStatus }: {
   kind: OverlayId | 'card'; title: string; label?: string; onClose: () => void; onBack?: () => void; children: ReactNode;
-  expression: LumiActivity | LumiReaction | null;
+  expression: CharacterState;
+  reactionAt?: number;
+  greetingEffect?: GreetingEffect;
+  companionStatus?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const backAction = useRef(onBack ?? onClose);
   backAction.current = onBack ?? onClose;
-  const room = ROOMS.has(kind);
-  const backdrop = kind === 'portal' || kind === 'crypt' ? backdrops[kind] : null;
-  const art = kind === 'upload' || kind === 'calendar' || kind === 'notes' || kind === 'altar' ? roomIllustrations[kind] : null;
+  const interior = kind === 'card' || kind === 'settings' || kind === 'queue' || kind === 'lumi' ? null : backdrops[kind];
+  const facing = kind === 'notes' || kind === 'altar' ? 'left'
+    : kind === 'portal' ? 'down' : kind === 'crypt' ? 'up' : 'right';
 
   useEffect(() => { ref.current?.focus(); }, []);
   useEffect(() => {
@@ -37,24 +42,58 @@ export function OverlayHost({ kind, title, label, onClose, onBack, children, exp
     else if (!event.shiftKey && (document.activeElement === last || document.activeElement === ref.current)) { event.preventDefault(); first.focus(); }
   };
 
+  if (interior) {
+    return (
+      <div ref={ref} className="pw-room-interior" data-interior={kind} role="dialog" aria-modal="true" aria-label={title}
+        data-world-overlay="" tabIndex={-1} onKeyDown={trap}>
+        <div className="pw-interior-scene" aria-hidden="true">
+          <div className="pw-interior-scene__art">
+            <img src={interior} alt="" draggable={false} />
+            <div className="pw-interior-scene__lumi">
+              <LumiSprite expression={expression} visualFacing={facing} reactionAt={reactionAt} greetingEffect={greetingEffect} />
+            </div>
+          </div>
+        </div>
+        <header className="pw-room-interior__header">
+          <h2>{title}</h2>
+          <button className="pw-btn pw-room-interior__return" type="button" onClick={onClose}>
+            <span aria-hidden="true">←</span> Return to Graveyard
+          </button>
+        </header>
+        <div className="pw-room-interior__panels">{children}</div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`pw-overlay-backdrop${room ? ' pw-overlay-backdrop--room' : ''}`} data-room={kind}
-      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      {backdrop && <img className="pw-room-backdrop" src={backdrop} alt="" />}
-      <div ref={ref} className={`pw-overlay pw-overlay--${kind}${room ? ' pw-overlay--room' : ''}`} role="dialog" aria-modal="true"
+    <div className="pw-overlay-backdrop" data-room={kind}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div ref={ref} className={`pw-overlay pw-overlay--${kind}`} role="dialog" aria-modal="true"
         aria-label={label ?? title} data-world-overlay="" tabIndex={-1} onKeyDown={trap}>
         <div className="pw-overlay__head">
           <div className="pw-overlay__title">
-            {expression && <LumiSprite expression={expression} />}
+            {expression !== 'idle' && kind !== 'lumi' && kind !== 'card' && <span className="pw-overlay__lumi-avatar" aria-hidden="true">
+              <LumiSprite expression={expression} reactionAt={reactionAt} greetingEffect={greetingEffect} />
+            </span>}
             <h2>{title}</h2>
           </div>
           <div className="pw-overlay__actions">
             {onBack && <button type="button" className="pw-overlay__close" onClick={onBack}>Back</button>}
-            <button type="button" className="pw-overlay__close" onClick={onClose}>{room ? 'Return to Graveyard' : 'Close'}</button>
+            <button type="button" className="pw-overlay__close" onClick={onClose}>Close</button>
           </div>
         </div>
+        {kind === 'card' && (
+          <aside className="pw-card-companion" aria-label="Lumi companion">
+            <div className="pw-card-companion__stage" aria-hidden="true">
+              <LumiSprite expression={expression} reactionAt={reactionAt} greetingEffect={greetingEffect} />
+            </div>
+            <div className="pw-card-companion__caption">
+              <p><strong>Lumi</strong> · {expressionRegistry[expressionKey(expression)].label}</p>
+              <p role="status">{companionStatus}</p>
+            </div>
+          </aside>
+        )}
         <div className="pw-overlay__body">
-          {art && <figure className="pw-room-art"><img src={art} alt="" /></figure>}
           <div className="pw-overlay__content">{children}</div>
         </div>
       </div>

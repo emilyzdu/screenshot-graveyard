@@ -54,6 +54,8 @@ const expectNoPaidCalls = () => PAID.forEach((f) => expect(f).not.toHaveBeenCall
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.setItem('sg.world.greeted.live', 'yes');
+  window.sessionStorage.setItem('sg.world.greeted.demo', 'yes');
   sceneMock.throws = false;
   window.history.replaceState({}, '', '/?view=world');
   client.getWorkspace.mockResolvedValue({ ok: true, active: true });
@@ -86,6 +88,36 @@ describe('PixelWorld overlays', () => {
     // A button's Enter key press is a click in browsers; confirm keyboard focus reaches it.
     (await ghostButtons())[1].focus();
     expect(document.activeElement).toBe((await ghostButtons())[1]);
+  });
+
+  it('keeps one Action Card companion through the inspection cue and idle consent state', async () => {
+    render(<PixelWorld />);
+    const [opener] = await ghostButtons();
+    vi.useFakeTimers();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog', { name: /real-1\.png/ });
+    const companion = within(dialog).getByRole('complementary', { name: 'Lumi companion' });
+    const sprite = companion.querySelector('.pw-lumi');
+    expect(sprite).toHaveAttribute('data-state', 'curious');
+    expect(dialog.querySelectorAll('.pw-lumi')).toHaveLength(1);
+    expect(screen.getByTestId('pixel-world')).toHaveAttribute('data-action-card', 'true');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+    expect(companion.querySelector('.pw-lumi')).toBe(sprite);
+    expect(sprite).toHaveAttribute('data-state', 'idle');
+    expect(within(companion).getByRole('status')).toHaveTextContent(/Awaiting AI consent/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Safe Burial' }));
+    expect(within(dialog).getByText(/Move this screenshot and its history to the Crypt/)).toBeInTheDocument();
+    expect(companion.querySelector('.pw-lumi')).toBe(sprite);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(client.archiveScreenshot).not.toHaveBeenCalled();
+    expectNoPaidCalls();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pixel-world')).not.toHaveAttribute('data-action-card');
+    expect(opener).toHaveFocus();
   });
 
   it.each([['Clock Tower', /Clock Tower/], ['Memory Library', /Library/], ['Crypt', /Crypt/], ['Portal Hall', /Portal/], ['Upload Well', /Upload Well/], ['Approval Altar', /Approval Altar/]])(
@@ -163,6 +195,98 @@ describe('PixelWorld overlays', () => {
     const dialog = screen.getByRole('dialog', { name: /Portal/ });
     expect(await within(dialog).findByText('Connected apps could not be loaded.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/delivered/i);
+  });
+
+  it('opens Portal Hall as a focused illustrated room and returns to its opener on Escape', async () => {
+    window.history.replaceState({}, '', '/?view=world&demo=1');
+    render(<PixelWorld />);
+    const portal = await screen.findByRole('button', { name: 'Portal Hall' });
+    fireEvent.click(portal);
+    const dialog = screen.getByRole('dialog', { name: 'Portal Hall' });
+    expect(dialog).toHaveFocus();
+    expect(dialog.querySelector('.pw-interior-scene__art > img')).toHaveAttribute('src', expect.stringContaining('portal_hall.webp'));
+    expect(dialog.querySelector('.pw-interior-scene [data-state]')).toHaveAttribute('data-state', 'idle');
+    expect(within(dialog).getByRole('region', { name: 'App connections' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('region', { name: 'Approved actions and execution records' })).toBeInTheDocument();
+    const back = within(dialog).getByRole('button', { name: 'Return to Graveyard' });
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(back).toHaveFocus();
+    fireEvent.keyDown(back, { key: 'Tab', shiftKey: true });
+    expect(within(dialog).getByRole('region', { name: 'Approved actions and execution records' })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(portal).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Clock Tower', 'clock_tower_interior.webp', 'Calendar plans'],
+    ['Memory Library', 'memory_library_interior.webp', 'Epitaphs and Notion plans'],
+    ['Approval Altar', 'approval_altar_interior.webp', 'Review action plans'],
+    ['Crypt', 'crypt.webp', 'Archived screenshots'],
+  ])('enters %s with its environment, idle Lumi and existing controls', async (name, backdrop, heading) => {
+    window.history.replaceState({}, '', '/?view=world&demo=1');
+    render(<PixelWorld />);
+    const opener = await screen.findByRole('button', { name });
+    fireEvent.click(opener);
+
+    const room = screen.getByRole('dialog', { name });
+    expect(room).toHaveFocus();
+    expect(room.querySelector('.pw-interior-scene__art > img')).toHaveAttribute('src', expect.stringContaining(backdrop));
+    expect(room.querySelector('.pw-interior-scene [data-state]')).toHaveAttribute('data-state', 'idle');
+    expect(within(room).getByRole('heading', { name: heading })).toBeInTheDocument();
+    fireEvent.click(within(room).getByRole('button', { name: 'Return to Graveyard' }));
+    await waitFor(() => expect(opener).toHaveFocus());
+    expectNoPaidCalls();
+    expect(client.restoreScreenshot).not.toHaveBeenCalled();
+  });
+
+  it('leaves an accepted duplicate out of the new-ghost greeting', async () => {
+    client.listScreenshots.mockResolvedValue({ ok: true, screenshots: [shot(5)] });
+    client.uploadScreenshots.mockResolvedValue({
+      ok: true, results: [{ status: 'accepted', screenshotId: 5, filename: 'duplicate.png', isDuplicate: true }],
+    });
+    render(<PixelWorld />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload Well' }));
+    const dialog = screen.getByRole('dialog', { name: 'Upload Well' });
+    const file = new File(['synthetic fixture'], 'duplicate.png', { type: 'image/png' });
+    fireEvent.change(within(dialog).getByLabelText('Choose screenshot files'), { target: { files: [file] } });
+    expect(await within(dialog).findByRole('button', { name: 'Review AI consent for duplicate.png' })).toBeInTheDocument();
+    expect(dialog.querySelector('[data-greeting-effect]')).toBeNull();
+    expectNoPaidCalls();
+  });
+
+  it('uploads from the illustrated Well and leaves AI processing behind the consent step', async () => {
+    client.uploadScreenshots.mockImplementation(async ([file]: File[]) => {
+      client.listScreenshots.mockResolvedValue({
+        ok: true, screenshots: [shot(5, { originalFilename: file.name })],
+      });
+      return { ok: true, results: [{ status: 'accepted', screenshotId: 5, filename: file.name, isDuplicate: false }] };
+    });
+    render(<PixelWorld />);
+    const well = await screen.findByRole('button', { name: 'Upload Well' });
+    fireEvent.click(well);
+    const dialog = screen.getByRole('dialog', { name: 'Upload Well' });
+    expect(dialog).toHaveFocus();
+    expect(dialog.querySelector('.pw-interior-scene__art > img')).toHaveAttribute('src', expect.stringContaining('upload_well_interior.webp'));
+    expect(dialog.querySelector('.pw-interior-scene [data-state]')).toHaveAttribute('data-state', 'idle');
+    const upload = within(dialog).getByRole('region', { name: 'Screenshot upload' });
+    expect(within(upload).getByText(/separate consent for each screenshot/)).toBeInTheDocument();
+    expect(client.uploadScreenshots).not.toHaveBeenCalled();
+    const file = new File(['synthetic fixture'], 'well-preview.png', { type: 'image/png' });
+    fireEvent.change(within(upload).getByLabelText('Choose screenshot files'), { target: { files: [file] } });
+    expect(await within(upload).findByText('Summoned 1 screenshot ghost.')).toBeInTheDocument();
+    expect(dialog.querySelector('[data-greeting-effect]')).toHaveAttribute('data-greeting-effect', 'summon');
+    expect(client.uploadScreenshots).toHaveBeenCalledTimes(1);
+    expect(client.uploadScreenshots).toHaveBeenCalledWith([file], expect.any(Function), expect.any(Function));
+    fireEvent.click(within(upload).getByRole('button', { name: 'Review AI consent for well-preview.png' }));
+    const card = await screen.findByRole('dialog', { name: /Screenshot Action Card · well-preview/ });
+    expect(await within(card).findByRole('button', { name: /Allow AI processing/ })).toBeInTheDocument();
+    expectNoPaidCalls();
+    fireEvent.click(within(card).getByRole('button', { name: 'Back' }));
+    const reopened = screen.getByRole('dialog', { name: 'Upload Well' });
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Return to Graveyard' }));
+    await waitFor(() => expect(well).toHaveFocus());
+    expect(await screen.findByRole('button', { name: /well-preview\.png/ })).toBeInTheDocument();
   });
 
   it('17: with reduced motion, ghosts have no wander transform updates', async () => {

@@ -18,9 +18,21 @@ function LiveSettings() {
   );
 }
 
-export function SettingsOverlay({ synthetic }: { synthetic: boolean }) {
+export function SettingsOverlay({ synthetic, mouseFollow, reducedMotion, onMouseFollow }: {
+  synthetic: boolean; mouseFollow: boolean; reducedMotion: boolean; onMouseFollow: (enabled: boolean) => void;
+}) {
   return (
     <div>
+      <div className="pw-mouse-follow">
+        <label>
+          <input type="checkbox" checked={mouseFollow && !reducedMotion} disabled={reducedMotion}
+            onChange={(event) => onMouseFollow(event.currentTarget.checked)} aria-describedby="pw-mouse-follow-description" />
+          Mouse Follow
+        </label>
+        <p id="pw-mouse-follow-description">{reducedMotion
+          ? 'Paused by your system’s reduced-motion preference. Keyboard movement and touch guidance are still available.'
+          : 'Lumi follows the mouse over open ground. This preference is saved in this browser.'}</p>
+      </div>
       {synthetic ? (
         <p role="note">Provider and automation settings are read from the backend, which demo data does not use. Open the world with the backend running to see them.</p>
       ) : <LiveSettings />}

@@ -59,7 +59,14 @@ export function deriveGhostViewM1(s: Screenshot): GhostView | null {
 
 export function deriveGhostViews(list: readonly Screenshot[]): GhostView[] {
   const out: GhostView[] = [];
-  for (const s of list) { const v = deriveGhostViewM1(s); if (v) out.push(v); }
+  const seen = new Set<number>();
+  for (const s of list) {
+    if (seen.has(s.screenshotId)) continue;
+    const view = deriveGhostViewM1(s);
+    if (!view) continue;
+    seen.add(view.id);
+    out.push(view);
+  }
   return out;
 }
 

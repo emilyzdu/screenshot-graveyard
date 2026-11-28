@@ -280,6 +280,7 @@ export function RevivePanel({
         setMessage({ error: true, text: 'The server has no record of that Revive. Nothing is assumed; you can Revive again.' });
       } else {
         markReviveUnresolved(id);
+        reviveChanged.current?.('unknown', opId);
         setRun({ t: 'unresolved', opId, why: outcome.kind });
       }
     },
@@ -437,6 +438,7 @@ export function RevivePanel({
         if (!alive()) {
           markReviveActive(id, res.data.operationId);
           markReviveUnresolved(id); // nobody is polling; keep the id for the next open
+          reviveChanged.current?.('analyzing', res.data.operationId);
           return;
         }
         void watch(res.data.operationId);
@@ -452,6 +454,7 @@ export function RevivePanel({
       }
       // No usable answer: the server may have accepted it. Block a second submission.
       markReviveOutcomeUnknown(id);
+      reviveChanged.current?.('unknown', null);
       if (!alive()) return;
       setRun({ t: 'unresolved', opId: null, why: 'unknown' });
       await checkUnknown();
@@ -466,6 +469,7 @@ export function RevivePanel({
     if (next.phase === 'ready') {
       releaseRevive(id);
       recordReviveSuccess(id, null);
+      reviveChanged.current?.(null, null);
       setConfirmed({ opId: null, result: 'loaded' });
       setRun({ t: 'done', status: 'successful', errorDetail: null });
       changedRef.current();

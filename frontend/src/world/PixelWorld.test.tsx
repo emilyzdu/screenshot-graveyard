@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ListResult, Screenshot, WorkspaceResult } from '../api/client';
 
@@ -23,6 +23,8 @@ const shot = (id: number, over: Partial<Screenshot> = {}): Screenshot => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.setItem('sg.world.greeted.live', 'yes');
+  window.sessionStorage.setItem('sg.world.greeted.demo', 'yes');
   window.history.replaceState({}, '', '/?view=world');
   client.getWorkspace.mockResolvedValue({ ok: true, active: true });
 });
@@ -67,11 +69,12 @@ describe('PixelWorld', () => {
     window.history.replaceState({}, '', '/?view=world&demo=1');
     render(<PixelWorld />);
     const tower = await screen.findByRole('button', { name: 'Clock Tower' });
+    expect(within(screen.getByRole('navigation', { name: 'World tools' })).getByRole('link', { name: 'List view' })).toHaveAttribute('href', '?');
     fireEvent.click(tower);
     expect(screen.getByRole('dialog', { name: /Clock Tower/ })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Quick Queue' }));
-    expect(screen.getByRole('link', { name: /List view/i })).toHaveAttribute('href', '?');
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: /List view/i })).toHaveAttribute('href', '?');
     const lumi = screen.getByTestId('lumi');
     const before = lumi.style.transform;
     const input = document.createElement('input'); document.body.appendChild(input);
@@ -79,5 +82,20 @@ describe('PixelWorld', () => {
     await new Promise((r) => setTimeout(r, 120));
     expect(lumi.style.transform).toBe(before);
     input.remove();
+  });
+
+  it('opens informational Lumi status with the workspace waiting count and restores focus', async () => {
+    client.listScreenshots.mockResolvedValue({ ok: true, screenshots: [shot(1), shot(2, { state: 'archived' })] });
+    render(<PixelWorld />);
+    await screen.findByRole('button', { name: /real-1\.png/ });
+    const lumi = screen.getByRole('button', { name: 'Lumi status' });
+    fireEvent.click(lumi);
+    const dialog = screen.getByRole('dialog', { name: 'Lumi' });
+    expect(within(dialog).getByText('Waiting screenshots').nextElementSibling).toHaveTextContent('1');
+    expect(within(dialog).getByText('Keeping watch')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(lumi).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -13,13 +13,17 @@ const DemoApp = lazy(() => import('./demo/DemoApp'));
 // The Lantern Graveyard (Pixel World) loads on demand: `?view=world`. With
 // `?demo=1` it uses synthetic ghosts instead of the API.
 const PixelWorld = lazy(() => import('./world/PixelWorld'));
+const LumiStudio = import.meta.env.DEV ? lazy(() => import('./world/lumi/studio/ExpressionStudio')) : null;
 
 function App() {
+  const params = new URLSearchParams(window.location.search);
+  const studio = Boolean(LumiStudio && params.get('view') === 'world' && params.get('lumi') === 'studio');
   useEffect(() => {
     // Returning from a hosted app connection: finish it with the single-use attempt.
-    if (!isDemoMode()) void completeConnectionFromUrl();
-  }, []);
-  if (new URLSearchParams(window.location.search).get('view') === 'world') {
+    if (!studio && !isDemoMode()) void completeConnectionFromUrl();
+  }, [studio]);
+  if (studio && LumiStudio) return <Suspense fallback={null}><LumiStudio /></Suspense>;
+  if (params.get('view') === 'world') {
     return (
       <Suspense fallback={null}>
         <PixelWorld />
@@ -33,7 +37,7 @@ function App() {
       </Suspense>
     );
   }
-  if (new URLSearchParams(window.location.search).get('view') !== 'classic') {
+  if (params.get('view') !== 'classic') {
     return <LiveWorkspace />;
   }
   return (

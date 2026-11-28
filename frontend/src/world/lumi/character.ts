@@ -6,7 +6,7 @@ export type CharacterState = LumiActivity | LumiReaction | 'idle' | 'curious' | 
 export const SLEEP_AFTER_MS = 35_000;
 
 export function characterState(
-  activity: LumiActivity | null, reaction: LumiReaction | null,
+  activity: LumiActivity | null, reaction: LumiReaction | 'curious' | null,
   moving: boolean, facing: Facing, idleMs: number, nearGhost: boolean,
 ): CharacterState {
   if (activity) return activity;

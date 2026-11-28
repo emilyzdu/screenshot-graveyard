@@ -16,6 +16,9 @@ export function Toolbar({ onOpen, active = null }: { onOpen: (id: OverlayId, ope
           <Icon name={i.icon} size={17} /><span>{i.label}</span>
         </button>
       ))}
+      <a href="?" className="pw-tool" aria-label="List view" title="List view">
+        <Icon name="list" size={17} /><span>List view</span>
+      </a>
     </nav>
   );
 }

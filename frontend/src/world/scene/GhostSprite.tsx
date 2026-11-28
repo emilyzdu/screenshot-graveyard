@@ -13,7 +13,7 @@ export const GhostSprite = memo(function GhostSprite({ ghost, slot, selected, ne
   const stage = ghost.stage && ghostStages[ghost.stage];
   const label = `${ghost.filename}${demo ? ' (demo)' : ''}: ${ghost.label}${ghost.tools?.length ? `, ${ghost.tools.map((tool) => toolMarks[tool]?.label ?? tool).join(', ')}` : ''}`;
   return (
-    <button type="button" className="pw-ghost" aria-label={label} aria-pressed={selected} title={label}
+    <button type="button" className="pw-ghost" aria-label={label} aria-pressed={selected} aria-haspopup="dialog" title={label}
       data-ghost-id={ghost.id} data-location={ghost.location} data-ghost-state={ghost.stage} data-near={near || undefined} data-reduced={reducedMotion || undefined}
       style={{ left: slot.x, top: slot.y, zIndex: 20 + slot.y, animationDelay: `${-(ghost.id % 7) / 4}s` }}
       onClick={(event) => onSelect(ghost.id, event.currentTarget)}>

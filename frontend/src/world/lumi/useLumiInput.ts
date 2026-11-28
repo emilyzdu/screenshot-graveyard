@@ -15,9 +15,10 @@ export function isTypingTarget(t: EventTarget | null): boolean {
 }
 
 /** Tracks held movement keys. `read()` is cheap and safe to call every frame. */
-export function useLumiInput(opts: { enabled: boolean; onInteract: () => void }) {
+export function useLumiInput(opts: { enabled: boolean; onInteract: () => void; onMove?: () => void }) {
   const held = useRef(new Set<'l' | 'r' | 'u' | 'd'>());
   const interact = useRef(opts.onInteract); interact.current = opts.onInteract;
+  const move = useRef(opts.onMove); move.current = opts.onMove;
   const { enabled } = opts;
   useEffect(() => {
     const h = held.current; h.clear();
@@ -25,7 +26,7 @@ export function useLumiInput(opts: { enabled: boolean; onInteract: () => void })
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
       const k = KEYS[e.key];
-      if (k) { h.add(k); e.preventDefault(); return; }
+      if (k) { h.add(k); move.current?.(); e.preventDefault(); return; }
       if ((e.key === 'e' || e.key === 'E') && !e.repeat) interact.current();
     };
     const up = (e: KeyboardEvent) => { const k = KEYS[e.key]; if (k) h.delete(k); };
@@ -35,6 +36,7 @@ export function useLumiInput(opts: { enabled: boolean; onInteract: () => void })
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', clear); h.clear(); };
   }, [enabled]);
   return {
+    isHeld: () => held.current.size > 0,
     read: (): LumiInput => ({ dx: (held.current.has('r') ? 1 : 0) - (held.current.has('l') ? 1 : 0), dy: (held.current.has('d') ? 1 : 0) - (held.current.has('u') ? 1 : 0) }),
   };
 }

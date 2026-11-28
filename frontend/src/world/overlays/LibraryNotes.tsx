@@ -18,7 +18,7 @@ export function LibraryNotes() {
   }, [revision]);
 
   return (
-    <section className="pw-library-notes" aria-label="Saved workspace study notes">
+    <section className="pw-library-notes" aria-label="Saved workspace study notes" tabIndex={0}>
       <h3>Saved study notes</h3>
       {error ? <p role="alert">Study notes could not be loaded. <button className="pw-btn" type="button" onClick={() => setRevision((n) => n + 1)}>Try again</button></p> :
         notes === null ? <p role="status">Opening the shelves…</p> : notes.length === 0 ? <p className="pw-muted">No saved study notes.</p> :

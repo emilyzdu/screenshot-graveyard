@@ -1,0 +1,13 @@
+# Upload Well interior
+
+The Upload Well backdrop is new raster artwork generated with Codex’s built-in image generation tool. It follows the clean Portal Hall background for style and the 212 × 168 Upload Well crop for the well concept. The original images are retained in their existing locations.
+
+The native 1672 × 941 RGB PNG was encoded as WebP at quality 92 at the same dimensions. No crop, resize, or overlays were applied to the file. The PNG master’s SHA-256 is `8b8e6d959d495c4880a2f8351e16374d4b073216b62bd7dd737ad733e5825de0`. The runtime image is `frontend/src/world/illustrated/upload_well_interior.webp` (533,212 bytes).
+
+The desktop view fills the room and crops the margins as needed. Smaller screens frame the well above the controls. The picture stays static. The app renders Lumi, the drop zone, consent instructions, and the room controls separately.
+
+## Generation prompt
+
+```text
+Use case: stylized-concept. Create ONE new opaque landscape 16:9 full-bleed game environment background, at the highest native resolution available, for the Upload Well interior in Screenshot Graveyard. Input image 1 (portal_hall.png) is a project-owned STYLE reference for the painterly 2.5D gothic fantasy RPG treatment, carved stone, detailed purple wisteria, midnight-blue shadows, and dense golden lantern highlights; design a distinct chamber, not the three-portal hall. Input image 2 (upload_well.png) is a small project-owned CONCEPT reference for a stone well and violet intake magic; ignore its floating picture icons, do not upscale it or reuse its layout as-is. Show a cozy magical intake and summoning chamber: central round masonry well with subtly luminous violet water and a few abstract firefly motes, a recessed single arched niche behind it, vaulted stonework, amethyst wisteria framing the upper sides, small amber lanterns and candles, detailed cobblestone foreground and warm reflected light. Painterly, crisp fine-grained illustrated textures and atmospheric depth, pulled-back camera slightly above eye level. Keep the well centered near x=49%, its rim near y=58% and base near y=73%. Leave a walkable foreground around y=80–90% and keep the lower right quarter quiet and slightly darker for a separate overlay panel. Central well and its silhouette must remain legible in a portrait responsive crop. Original scene only, edge-to-edge composition. Absolutely no people, ghosts, mascot, silhouette characters, picture cards, buttons, input controls, labels, lettering, numbers, logos, signs, watermarks, interface frames, or panels. Everything visible must be physical environment or soft abstract magical illumination. No split screen or border.
+```

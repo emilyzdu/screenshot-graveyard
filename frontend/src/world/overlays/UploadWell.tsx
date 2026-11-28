@@ -8,7 +8,7 @@ const LIMIT = 20;
 
 export function UploadWell({ synthetic, onUploaded, onPick }: {
   synthetic: boolean;
-  onUploaded: (ids: number[]) => void;
+  onUploaded: (newIds: number[]) => void;
   onPick: (id: number, source: HTMLElement) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -38,17 +38,17 @@ export function UploadWell({ synthetic, onUploaded, onPick }: {
       const result = await uploadScreenshots(valid, fetch, setProgress);
       if (!result.ok) { setMessage({ errors: [...errors, `Upload failed. ${result.error}`], saved: [] }); return; }
       const saved = result.results.flatMap((file) => {
-        if (file.status === 'accepted' && file.screenshotId !== null) return [{ id: file.screenshotId, name: file.filename }];
+        if (file.status === 'accepted' && file.screenshotId !== null) return [{ id: file.screenshotId, name: file.filename, isNew: file.isDuplicate === false }];
         errors.push(`${file.filename}: ${file.error ?? 'Could not confirm that this file was saved.'}`);
         return [];
       });
       setMessage({ errors, saved });
-      if (saved.length) onUploaded(saved.map((file) => file.id));
+      if (saved.length) onUploaded(saved.filter((file) => file.isNew).map((file) => file.id));
     } finally { inFlight.current = false; setBusy(false); }
   };
 
   return (
-    <div className="pw-upload">
+    <section className="pw-upload" aria-label="Screenshot upload" tabIndex={0}>
       <p>Add screenshots to the graveyard. AI processing requires separate consent for each screenshot.</p>
       {synthetic && <p role="note">Uploads are unavailable in gallery preview.</p>}
       <UploadDropZone onFiles={(files) => void upload(files)} disabled={synthetic || busy} filterByMime={false}
@@ -61,6 +61,6 @@ export function UploadWell({ synthetic, onUploaded, onPick }: {
           Review AI consent for {file.name}
         </button>)}
       </div>}
-    </div>
+    </section>
   );
 }

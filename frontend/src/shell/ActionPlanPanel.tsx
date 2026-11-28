@@ -49,8 +49,10 @@ const EXEC_TEXT: Record<Execution['status'], string> = {
 const unresolvedDispatches = new Map<string, number>();
 export type PlanActivity =
   | { kind: 'plan'; plan: ActionPlan }
-  | { kind: 'planning'; pending: boolean }
-  | { kind: 'approved' }
+  | { kind: 'planning'; pending: boolean; outcome?: 'failed' | 'unknown' }
+  | { kind: 'approved'; artifactId: number; versionId: number }
+  | { kind: 'execution-rejected' }
+  | { kind: 'execution-status-unavailable' }
   | { kind: 'execution'; execution: Execution }
   | { kind: 'dispatch-unconfirmed' };
 
@@ -66,12 +68,13 @@ export function ExecutionLine({ e, app, otherPlan }: { e: Execution; app: string
   return (
     <p role="status" data-testid={`execution-${e.actionIndex}`}>
       {otherPlan && <span className="pw-muted">From an earlier plan: </span>}
-      <strong>{EXEC_TEXT[e.status]}</strong>
+      <strong>{e.status === 'succeeded' && !e.receipt?.verified ? 'Success reported' : EXEC_TEXT[e.status]}</strong>
       {e.status === 'succeeded' && e.receipt && (
         <> in {app}{e.simulated ? ' (simulated, nothing reached a real account)' : ''}. Item id <code>{e.receipt.externalId}</code>
           {e.receipt.verified ? ' (matched to this request)' : ' (not independently matched to this request)'}
           {e.receipt.url && <> · <a href={e.receipt.url} target="_blank" rel="noopener noreferrer">Open</a></>}</>
       )}
+      {e.status === 'succeeded' && !e.receipt && <>. {e.simulated && 'Simulated. '}No verified receipt.</>}
       {e.detail && <> {e.detail}</>}
     </p>
   );
@@ -203,25 +206,42 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
 
   const loadPlan = useCallback(async (artifactId: number) => {
     const r = await getActionPlan(artifactId);
-    if (!alive.current) return;
-    if (r.ok) showPlan(r.data);
-    else setStatus('The plan could not be loaded.');
-  }, [showPlan]);
+    if (!alive.current) return null;
+    if (r.ok && r.data.artifactId === artifactId && r.data.screenshotId === screenshotId) {
+      showPlan(r.data);
+      return r.data;
+    }
+    setStatus('The plan could not be loaded.');
+    return null;
+  }, [screenshotId, showPlan]);
 
   const follow = useCallback(async (operationId: number) => {
     for (let i = 0; i < MAX_POLLS && alive.current; i++) {
       const r = await getPlanOperation(operationId);
       if (!alive.current) return;
-      if (!r.ok) { setStatus('Could not check the plan. Try reloading.'); return; }
+      if (!r.ok || r.data.operationId !== operationId) {
+        notify.current?.({ kind: 'planning', pending: false, outcome: 'unknown' });
+        setStatus('Could not check the plan. Try reloading.');
+        return;
+      }
       if (r.data.status !== 'pending') {
-        notify.current?.({ kind: 'planning', pending: false });
-        if (r.data.artifactId) { setStatus(null); await loadPlan(r.data.artifactId); }
-        else setStatus(r.data.errorDetail ?? 'Planning failed. Nothing was saved.');
+        const { artifactId, status: outcome } = r.data;
+        if ((outcome === 'successful' || outcome === 'uncertain') && artifactId !== null) {
+          setStatus(null);
+          if (!await loadPlan(artifactId)) notify.current?.({ kind: 'planning', pending: false, outcome: 'unknown' });
+        } else {
+          notify.current?.({ kind: 'planning', pending: false, outcome: r.data.status === 'failed' ? 'failed' : 'unknown' });
+          setStatus(r.data.errorDetail ?? (r.data.status === 'failed' ? 'Planning failed. Nothing was saved.' : 'Could not confirm the plan outcome.'));
+        }
         return;
       }
       notify.current?.({ kind: 'planning', pending: true });
       setStatus('The AI is planning…');
       await sleep(POLL_MS);
+    }
+    if (alive.current) {
+      notify.current?.({ kind: 'planning', pending: false, outcome: 'unknown' });
+      setStatus('Could not confirm the plan outcome. Reopen the card to check again.');
     }
   }, [loadPlan]);
 
@@ -243,7 +263,12 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
     setBusy(true);
     setStatus(null);
     const r = await requestActionPlan(screenshotId, replan);
-    if (!r.ok) setStatus(r.code === 'consent_required' ? 'Allow AI processing for this screenshot first (above).' : r.message);
+    if (!r.ok) {
+      if (r.code !== 'consent_required') notify.current?.({
+        kind: 'planning', pending: false, outcome: r.status === 0 || r.status >= 500 || r.code === 'bad_shape' ? 'unknown' : 'failed',
+      });
+      setStatus(r.code === 'consent_required' ? 'Allow AI processing for this screenshot first (above).' : r.message);
+    }
     else {
       if (r.data.status === 'pending') notify.current?.({ kind: 'planning', pending: true });
       await follow(r.data.operationId);
@@ -268,9 +293,12 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
     setBusy(true);
     const r = await approveVersion(plan.artifactId, plan.versionId, acks);
     setBusy(false);
-    if (r.ok) notify.current?.({ kind: 'approved' });
     setStatus(r.ok ? `Version ${plan.versionNumber} approved. Nothing has run yet.` : r.message);
-    await loadPlan(plan.artifactId);
+    const current = await loadPlan(plan.artifactId);
+    if (r.ok && r.data.approvalResult === 'created' && current?.isCurrent && current.artifactId === plan.artifactId
+      && current.versionId === r.data.approval.versionId && current.approval.state === 'approved') {
+      notify.current?.({ kind: 'approved', artifactId: current.artifactId, versionId: current.versionId });
+    }
   };
 
   const run = async (index: number) => {
@@ -284,12 +312,24 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
         if (action) unresolvedDispatches.set(`${screenshotId}:${action.tool}`, Math.max(0, ...action.deliveryHistory.map((entry) => entry.executionId)));
         notify.current?.({ kind: 'dispatch-unconfirmed' });
         setStatus('Outcome unknown. Check the execution record before attempting any further action.');
-      } else setStatus(r.message);
+      } else {
+        notify.current?.({ kind: 'execution-rejected' });
+        setStatus(r.message);
+      }
       setBusy(false);
       await loadPlan(plan.artifactId);
       return;
     }
     let e = r.data;
+    if (e.versionId !== plan.versionId || e.actionIndex !== index || e.tool !== plan.actions.find((a) => a.index === index)?.tool) {
+      const action = plan.actions.find((a) => a.index === index);
+      if (action) unresolvedDispatches.set(`${screenshotId}:${action.tool}`, Math.max(0, ...action.deliveryHistory.map((entry) => entry.executionId)));
+      notify.current?.({ kind: 'dispatch-unconfirmed' });
+      setStatus('Outcome unknown. Check the execution record before attempting any further action.');
+      setBusy(false);
+      await loadPlan(plan.artifactId);
+      return;
+    }
     const report = () => {
       if (alive.current) setExecution(e);
       notify.current?.({ kind: 'execution', execution: e });
@@ -298,7 +338,11 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
     for (let i = 0; i < MAX_POLLS && (e.status === 'reserved' || e.status === 'executing') && alive.current; i++) {
       await sleep(POLL_MS);
       const g = await getExecution(e.executionId);
-      if (!g.ok) break; // still unknown to us; the server keeps the truth
+      if (!g.ok || g.data.executionId !== e.executionId || g.data.versionId !== e.versionId ||
+          g.data.actionIndex !== e.actionIndex || g.data.tool !== e.tool) {
+        notify.current?.({ kind: 'execution-status-unavailable' });
+        break;
+      }
       e = g.data;
       report();
     }
