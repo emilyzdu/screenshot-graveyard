@@ -470,6 +470,10 @@ class ToolExecution(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+    # Sanitized, bounded JSON diagnostic of a failed write (app.tools.diagnostics):
+    # category, HTTP status and allowlisted provider codes.
+    # Never a raw body, credential, argument value or personal data.
+    provider_diagnostic: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Set by the reserved -> executing transition (the linearization point).
     dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

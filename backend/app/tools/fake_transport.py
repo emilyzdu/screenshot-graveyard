@@ -43,6 +43,10 @@ class FakeToolTransport:
         self.executions: list[dict[str, Any]] = []
         self.deleted: list[str] = []
         self.calls: list[str] = []
+        # Test hooks for the scope preflight: per-tool requirements and
+        # per-account granted scopes (absent = known empty set, None = unreported).
+        self.scope_requirements: dict[str, tuple] = {}
+        self.granted_scopes: dict[str, frozenset | None] = {}
 
     def _next(self, prefix: str) -> str:
         self._counter += 1
@@ -63,7 +67,8 @@ class FakeToolTransport:
             account = self._accounts.get(connected_account_id)
             if account is None:
                 raise ToolNotFoundError(status_code=404)
-            return AccountInfo(connected_account_id, account["user_id"], account["toolkit"], account["status"], False)
+            return AccountInfo(connected_account_id, account["user_id"], account["toolkit"], account["status"], False,
+                               self.granted_scopes.get(connected_account_id, frozenset()))
 
     def delete_connected_account(self, connected_account_id: str) -> None:
         with self._lock:
@@ -88,7 +93,8 @@ class FakeToolTransport:
         if tool is None:
             raise ToolNotFoundError(status_code=404)
         return ToolInfo(slug=slug, toolkit=tool.toolkit, version=version or FAKE_TOOLKIT_VERSION,
-                        input_properties=tool.argument_keys, deprecated=False, tags=frozenset({"createHint"}))
+                        input_properties=tool.argument_keys, deprecated=False, tags=frozenset({"createHint"}),
+                        scope_requirements=self.scope_requirements.get(slug, ()))
 
     def execute_tool(self, slug: str, *, user_id: str, connected_account_id: str, version: str,
                      arguments: dict[str, Any]) -> ExecuteResult:

@@ -22,6 +22,13 @@ from typing import Any, Protocol
 
 class ToolTransportError(Exception):
     detail = "External app unavailable"
+    #: Sanitized, bounded diagnostic (``app.tools.diagnostics``) set by a
+    #: transport on write failures. Never a raw body; never changes the outcome.
+    diagnostic: dict | None = None
+
+    def with_diagnostic(self, diagnostic: dict | None) -> "ToolTransportError":
+        self.diagnostic = diagnostic
+        return self
 
 
 class ToolNotSentError(ToolTransportError):
@@ -60,6 +67,9 @@ class AccountInfo:
     # EXPIRED, INACTIVE, REVOKED.
     status: str
     disabled: bool
+    # OAuth scopes the account was granted, as reported by the provider; None
+    # when not reported (then compliance can never be assumed).
+    granted_scopes: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,9 @@ class ToolInfo:
     tags: frozenset[str] = field(default_factory=frozenset)
     required: frozenset[str] = field(default_factory=frozenset)
     available_versions: frozenset[str] = field(default_factory=frozenset)
+    # Scope requirements of this exact version: ALL groups, ANY one scope per
+    # group. () = none required; None = published but unreadable.
+    scope_requirements: tuple[frozenset[str], ...] | None = None
 
 
 @dataclass(frozen=True)

@@ -52,6 +52,7 @@ any of this (INV-4).
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
@@ -86,10 +87,12 @@ from app.tools.arguments import (
     extract_receipt,
     scope_key,
 )
-from app.tools.catalog import CATALOG
+from app.tools.catalog import CATALOG, TOOLKIT_LABELS
+from app.tools.scope_preflight import ScopeCheck, check_scopes, describe
 from app.tools.provider import get_tool_transport
 from app.tools.transport import (
     ToolNotSentError,
+    ToolTransportError,
     ToolOutcomeUnknownError,
     ToolRejectedError,
     ToolTransport,
@@ -151,6 +154,16 @@ class ExecutionDuplicateError(ExecutionError):
     def __init__(self, existing: "ExecutionView | None") -> None:
         super().__init__(self.message)
         self.existing = existing
+
+
+class ExecutionScopeError(ExecutionError):
+    """Blocked locally by the scope preflight. Nothing was reserved or sent."""
+
+    def __init__(self, check, message: str) -> None:
+        super().__init__(message)
+        self.code = "scope_missing" if check.status == "missing" else "scope_unverifiable"
+        self.message = message
+        self.check = check
 
 
 class ExecutionUnavailableError(ExecutionError):
@@ -399,8 +412,12 @@ class ToolExecutionService:
             self._session.rollback()
             raise ExecutionUnavailableError() from exc
         # Early provider check (no lock held): refuse before reserving when the
-        # account is already unusable. Repeated at the dispatch boundary.
-        self._verify_remote(dest, action.toolkit)
+        # account is already unusable or lacks a required scope. Both are
+        # repeated at the dispatch boundary.
+        _user_id, granted = self._verify_remote(dest, action.toolkit)
+        check = self._scope_check(action.tool, action.toolkit_version, action.toolkit, granted)
+        if not check.ok:
+            raise ExecutionScopeError(check, describe(check, TOOLKIT_LABELS[action.toolkit]))
         try:
             if self._repo.lock_workspace() is None:
                 raise ExecutionNotFoundError()
@@ -483,7 +500,17 @@ class ToolExecutionService:
         ):
             raise ExecutionReconnectError()
 
-    def _verify_remote(self, dest, toolkit: str) -> str:
+    def _scope_check(self, slug: str, version: str, toolkit: str, granted: frozenset[str] | None) -> ScopeCheck:
+        """Pinned tool version's scope requirements vs the account's granted scopes. Read-only."""
+        try:
+            info = self._transport.get_tool(slug, version)
+        except ToolTransportError:
+            return ScopeCheck("unverifiable", reason="the tool's scope requirements could not be read")
+        if info.slug != slug or info.version != version or info.toolkit != toolkit or info.deprecated:
+            return ScopeCheck("unverifiable", reason="the tool's scope requirements could not be read")
+        return check_scopes(info.scope_requirements, granted)
+
+    def _verify_remote(self, dest, toolkit: str) -> tuple[str, frozenset[str] | None]:
         try:
             return self._connections.verify_for_execution(dest.connection_id, dest.connected_account_id, toolkit)
         except ConnectionNotActiveError as exc:
@@ -494,12 +521,13 @@ class ToolExecutionService:
             raise ExecutionUnavailableError() from exc
 
     # --------------------------------------------------------------- dispatch
-    def _cancel(self, execution_id: int, detail: str) -> ExecutionView | None:
+    def _cancel(self, execution_id: int, detail: str, diagnostic: dict | None = None) -> ExecutionView | None:
         try:
             if self._repo.lock_workspace() is None:
                 self._session.rollback()
                 return None
-            self._transition(execution_id, RESERVED, status=CANCELLED, error_detail=detail, completed_at=_now())
+            extra = {"provider_diagnostic": json.dumps(diagnostic, sort_keys=True)} if diagnostic else {}
+            self._transition(execution_id, RESERVED, status=CANCELLED, error_detail=detail, completed_at=_now(), **extra)
             self._session.commit()
             row = self._fresh(execution_id)
             self._session.rollback()
@@ -535,12 +563,16 @@ class ToolExecutionService:
             return self._cancel(reservation.execution_id, "Cancelled before sending: the request no longer matched its approval.")
 
         dest = SimpleNamespace(connection_id=connection_id, connected_account_id=account_id)  # the reserved binding
-        # 1. Provider re-check of ownership and status, with no lock held.
+        # 1. Provider re-check of ownership, status and scopes, with no lock held.
         try:
-            user_id = self._verify_remote(dest, toolkit)
+            user_id, granted = self._verify_remote(dest, toolkit)
         except ExecutionError:
             return self._cancel(reservation.execution_id,
                                 "Cancelled before sending: the account could not be confirmed. Reconnect and try again.")
+        check = self._scope_check(slug, version, toolkit, granted)
+        if not check.ok:
+            return self._cancel(reservation.execution_id, describe(check, TOOLKIT_LABELS[toolkit]),
+                                diagnostic={"category": "scope_preflight", "status": check.status})
         # 2. Locked, fresh re-validation; then the linearization point.
         try:
             if self._repo.lock_workspace() is None:
@@ -584,25 +616,29 @@ class ToolExecutionService:
         try:
             result = transport.execute_tool(slug, user_id=user_id, connected_account_id=account_id,
                                             version=version, arguments=reservation.arguments)
-        except ToolNotSentError:
-            return self._settle(reservation.execution_id, FAILED, _DETAIL[FAILED])
-        except ToolRejectedError:
+        except ToolNotSentError as exc:
+            return self._settle(reservation.execution_id, FAILED, _DETAIL[FAILED], diagnostic=exc.diagnostic)
+        except ToolRejectedError as exc:
             # A provider "no" after the request left this process is not proof
             # of non-execution: unknown, never retried.
-            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN])
-        except ToolOutcomeUnknownError:
-            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN])
+            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN], diagnostic=exc.diagnostic)
+        except ToolOutcomeUnknownError as exc:
+            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN], diagnostic=exc.diagnostic)
         except Exception:
-            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN])
+            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN],
+                                diagnostic={"category": "unexpected"})
         try:
             external_id, url, verified = extract_receipt(slug, result.data, key)
         except ReceiptError:
-            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN], log_id=result.log_id)
+            return self._settle(reservation.execution_id, UNKNOWN, _DETAIL[UNKNOWN],
+                                diagnostic={"category": "receipt_unverifiable"})
         return self._settle(reservation.execution_id, SUCCEEDED, None if verified else _DETAIL["unverified"],
                             external_id=external_id, url=url, log_id=result.log_id, verified=verified)
 
     def _settle(self, execution_id: int, status: str, detail: str | None, *, external_id: str | None = None,
-                url: str | None = None, log_id: str | None = None, verified: bool | None = None) -> ExecutionView | None:
+                url: str | None = None, log_id: str | None = None, verified: bool | None = None,
+                diagnostic: dict | None = None) -> ExecutionView | None:
+        diagnostic_json = json.dumps(diagnostic, sort_keys=True) if isinstance(diagnostic, dict) else None
         try:
             if self._repo.lock_workspace() is None:
                 self._session.rollback()
@@ -612,6 +648,7 @@ class ToolExecutionService:
             self._transition(
                 execution_id, EXECUTING, status=status, error_detail=detail, external_id=external_id,
                 external_url=url, provider_log_id=(log_id or None) and log_id[:128],
+                provider_diagnostic=diagnostic_json,
                 receipt_verified=verified, completed_at=now,
             )
             self._session.commit()

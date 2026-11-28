@@ -61,7 +61,7 @@ _STATUS_BY_CODE = {
     "tools_disabled": 409, "live_writes_disabled": 409, "not_found": 404, "not_approved": 409,
     "version_conflict": 409, "action_not_ready": 409, "reconnect_required": 409,
     "screenshot_archived": 409, "already_executed": 409, "service_unavailable": 503,
-    "execution_refused": 409,
+    "execution_refused": 409, "scope_missing": 409, "scope_unverifiable": 409,
 }
 
 

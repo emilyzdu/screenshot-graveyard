@@ -443,8 +443,12 @@ class ToolConnectionService:
         cancel_reserved_locked(self._session, self._repo.workspace_id, connection_ids=connection_ids, detail=detail)
 
     # ------------------------------------------------------- execution gate
-    def verify_for_execution(self, connection_id: int, connected_account_id: str, toolkit: str) -> str:
-        """Prove the bound account is still this workspace's and active. Returns the provider user id.
+    def verify_for_execution(
+        self, connection_id: int, connected_account_id: str, toolkit: str,
+    ) -> tuple[str, frozenset[str] | None]:
+        """Prove the bound account is still this workspace's and active.
+
+        Returns ``(provider user id, granted scopes or None)``.
 
         Raises :class:`ConnectionNotActiveError` (and records ``failed``) when
         the account is disconnected, revoked, expired, reassigned or replaced.
@@ -491,4 +495,4 @@ class ToolConnectionService:
             except SQLAlchemyError:
                 self._session.rollback()
             raise ConnectionNotActiveError("reconnect required")
-        return user_id
+        return user_id, info.granted_scopes

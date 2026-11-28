@@ -30,6 +30,7 @@ from typing import Any
 import httpx
 
 from app.ai.log_redaction import install_provider_log_redaction
+from app.tools.diagnostics import build_diagnostic
 from app.tools.transport import (
     AccountInfo,
     ExecuteResult,
@@ -78,6 +79,62 @@ def parse_input_parameters(raw: object) -> tuple[frozenset[str], frozenset[str]]
     return frozenset(params), required
 
 
+_SCOPE = re.compile(r"[A-Za-z0-9_.:/-]{1,200}")
+
+
+def _scope_set(raw: object) -> frozenset[str] | None:
+    if not isinstance(raw, list) or len(raw) > 128:
+        return None
+    if not all(isinstance(scope, str) and _SCOPE.fullmatch(scope) for scope in raw):
+        return None
+    return frozenset(raw)
+
+
+def parse_granted_scopes(body: dict) -> frozenset[str] | None:
+    """Require a consistent grant when the account reports multiple scope fields."""
+    state = body.get("state")
+    granted = None
+    for container in (body.get("data"), state.get("val") if isinstance(state, dict) else None):
+        if not isinstance(container, dict):
+            continue
+        for key in ("scope", "scopes"):
+            value = container.get(key)
+            if value is None:
+                continue
+            if isinstance(value, str):
+                if not value.strip() or len(value) > 25_600:
+                    return None
+                value = re.split(r"[\s,]+", value.strip())
+            parsed = _scope_set(value)
+            if parsed is None or (granted is not None and parsed != granted):
+                return None
+            granted = parsed
+    return granted
+
+
+def parse_scope_requirements(body: dict) -> tuple[frozenset[str], ...] | None:
+    """The flat scope union cannot prove which permissions are alternatives."""
+    req = body.get("scope_requirements")
+    groups = req.get("all_of") if isinstance(req, dict) else None
+    if not isinstance(groups, list) or len(groups) > 128:
+        return None
+    requirements = []
+    for group in groups:
+        choices = group.get("any_of") if isinstance(group, dict) else group
+        scopes = _scope_set([choices] if isinstance(choices, str) else choices)
+        if not scopes:
+            return None
+        requirements.append(scopes)
+    return tuple(requirements)
+
+
+def _json_or_none(response: httpx.Response) -> Any:
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
 def _path_id(value: str) -> str:
     """Only plain identifiers are ever interpolated into a URL path."""
     if not isinstance(value, str) or not _PATH_ID.fullmatch(value):
@@ -107,19 +164,21 @@ class ComposioHttpTransport:
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
             # No connection was established, so no request byte left this
             # process. The ONLY case in which a write is known not to be sent.
-            raise ToolNotSentError() from None
-        except httpx.HTTPError:
+            raise ToolNotSentError().with_diagnostic(build_diagnostic("not_sent")) from None
+        except httpx.HTTPError as exc:
             # Write/read timeout, dropped connection, protocol error: the
             # request may have been received and performed.
             if write:
-                raise ToolOutcomeUnknownError() from None
+                category = "timeout" if isinstance(exc, httpx.TimeoutException) else "connection_lost"
+                raise ToolOutcomeUnknownError().with_diagnostic(build_diagnostic(category)) from None
             raise ToolTransportError() from None
         status = response.status_code
         if write and not 200 <= status < 300:
             # The request reached Composio. No status code (4xx included) is
             # reliable proof that the tool did not run, so every one is an
             # unknown outcome: never reported as "not sent", never retried.
-            raise ToolOutcomeUnknownError()
+            raise ToolOutcomeUnknownError().with_diagnostic(
+                build_diagnostic("http_error", http_status=status, body=_json_or_none(response)))
         if status == 404:
             raise ToolNotFoundError(status_code=404)
         if 400 <= status < 500:
@@ -130,11 +189,13 @@ class ComposioHttpTransport:
             body = response.json()
         except ValueError:
             if write:
-                raise ToolOutcomeUnknownError() from None
+                raise ToolOutcomeUnknownError().with_diagnostic(
+                    build_diagnostic("malformed_response", http_status=status)) from None
             raise ToolTransportError() from None
         if not isinstance(body, dict):
             if write:
-                raise ToolOutcomeUnknownError()
+                raise ToolOutcomeUnknownError().with_diagnostic(
+                    build_diagnostic("malformed_response", http_status=status))
             raise ToolTransportError()
         return body
 
@@ -166,6 +227,7 @@ class ComposioHttpTransport:
             toolkit=values[2].lower(),
             status=values[3].upper(),
             disabled=body.get("is_disabled") is not False,
+            granted_scopes=parse_granted_scopes(body),
         )
 
     def delete_connected_account(self, connected_account_id: str) -> None:
@@ -197,6 +259,7 @@ class ComposioHttpTransport:
             tags=frozenset(t for t in tags if isinstance(t, str)),
             required=required,
             available_versions=frozenset(v for v in versions if isinstance(v, str)),
+            scope_requirements=parse_scope_requirements(body),
         )
 
     def execute_tool(self, slug: str, *, user_id: str, connected_account_id: str, version: str,
@@ -209,9 +272,10 @@ class ComposioHttpTransport:
         body = self._send("POST", f"{_API}/tools/execute/{tool}", json=payload, write=True)
         successful = body.get("successful")
         data = body.get("data")
-        log_id = body.get("log_id") if isinstance(body.get("log_id"), str) else None
         if successful is not True or not isinstance(data, dict):
             # Includes ``successful: false``: the app reported a failure, which
             # does not establish that nothing was created upstream.
-            raise ToolOutcomeUnknownError()
-        return ExecuteResult(data=data, log_id=log_id)
+            category = "tool_reported_failure" if successful is False else "malformed_response"
+            raise ToolOutcomeUnknownError().with_diagnostic(
+                build_diagnostic(category, http_status=200, body=body))
+        return ExecuteResult(data=data, log_id=None)
