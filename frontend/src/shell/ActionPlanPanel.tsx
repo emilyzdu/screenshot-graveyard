@@ -64,10 +64,13 @@ function blank(v: unknown): unknown {
   return v === '' ? null : v;
 }
 
-export function ExecutionLine({ e, app, otherPlan }: { e: Execution; app: string; otherPlan: boolean }) {
+export function ExecutionLine({ e, app, currentVersionId }: { e: Execution; app: string; currentVersionId: number }) {
+  const association = e.versionId === currentVersionId ? null
+    : Number.isSafeInteger(e.versionId) && e.versionId > 0 && e.versionId < currentVersionId
+      ? 'From an earlier plan' : 'Plan version could not be confirmed';
   return (
     <p role="status" data-testid={`execution-${e.actionIndex}`}>
-      {otherPlan && <span className="pw-muted">From an earlier plan: </span>}
+      {association && <span className="pw-muted">{association}: </span>}
       <strong>{e.status === 'succeeded' && !e.receipt?.verified ? 'Success reported' : EXEC_TEXT[e.status]}</strong>
       {e.status === 'succeeded' && e.receipt && (
         <> in {app}{e.simulated ? ' (simulated, nothing reached a real account)' : ''}. Item id <code>{e.receipt.externalId}</code>
@@ -402,7 +405,7 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
                 )}
                 {execs.map((e) => (
                   <ExecutionLine key={e.executionId} e={e} app={a.appLabel}
-                    otherPlan={!plan.executions.some((x) => x.executionId === e.executionId)} />
+                    currentVersionId={plan.versionId} />
                 ))}
                 {dispatchUnconfirmed && <div className="pw-row">
                   <p role="status">Outcome unknown. Run is unavailable until this dispatch can be reconciled.</p>

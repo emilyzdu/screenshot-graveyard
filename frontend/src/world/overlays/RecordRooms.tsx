@@ -72,7 +72,7 @@ export function RecordRooms({ room, ghosts, records, loading, error, onRefresh, 
             return <section key={action.index}>
               <strong>{String(action.arguments.title ?? action.arguments.subject ?? action.actionLabel)}</strong>
               {room === 'calendar' && <CalendarFields action={action} />}
-              {last ? <ExecutionLine e={last} app={action.appLabel} otherPlan={last.versionId !== plan.versionId} /> :
+              {last ? <ExecutionLine e={last} app={action.appLabel} currentVersionId={plan.versionId} /> :
                 <p className="pw-muted">{!action.enabled ? 'Excluded from the plan' : plan.approval.state === 'approved' ? 'Approved · awaiting Run' : 'Proposed action'}</p>}
             </section>;
           })}

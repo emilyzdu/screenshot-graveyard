@@ -21,7 +21,7 @@ vi.mock('../api/tools', async (orig) => ({ ...(await orig<typeof import('../api/
 const ai = vi.hoisted(() => ({ approveVersion: vi.fn() }));
 vi.mock('../api/ai', async (orig) => ({ ...(await orig<typeof import('../api/ai')>()), ...ai }));
 
-import { ActionPlanPanel } from './ActionPlanPanel';
+import { ActionPlanPanel, ExecutionLine } from './ActionPlanPanel';
 import { ConnectedApps } from './ConnectedApps';
 import { parseExecution } from '../api/tools';
 
@@ -137,7 +137,7 @@ describe('ActionPlanPanel', () => {
   });
 
   it('surfaces an unresolved write from an earlier plan and offers no Run', async () => {
-    const earlier = execution('unknown', { executionId: 99 });
+    const earlier = execution('unknown', { executionId: 99, versionId: 10 });
     const p = plan({ approval: { state: 'approved', approvedAt: 'now' } });
     p.actions[0].deliveryHistory = [earlier];
     tools.getActionPlan.mockResolvedValue({ ok: true, data: p });
@@ -145,6 +145,27 @@ describe('ActionPlanPanel', () => {
     expect(await screen.findByText(/From an earlier plan/)).toBeInTheDocument();
     expect(screen.getByText('Outcome unknown')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
+  });
+
+  it('labels a just-reserved execution by its exact version before the ledger refresh', async () => {
+    tools.getActionPlan.mockResolvedValue({
+      ok: true, data: plan({ approval: { state: 'approved', approvedAt: 'now' }, executions: [] }),
+    });
+    tools.executeAction.mockResolvedValue({ ok: true, data: execution('reserved') });
+    tools.getExecution.mockResolvedValue({ ok: true, data: execution('succeeded') });
+    render(<ActionPlanPanel screenshotId={3} providerMode="fake" />);
+    const run = await screen.findByRole('button', { name: 'Run' });
+    fireEvent.click(screen.getByLabelText(/Create this in Google Calendar/));
+    fireEvent.click(run);
+    const row = await screen.findByTestId('execution-0');
+    expect(row).toHaveTextContent('Execution pending');
+    expect(row).not.toHaveTextContent(/earlier plan|could not be confirmed/);
+  });
+
+  it('does not label an execution without a known older version as historical', () => {
+    render(<ExecutionLine e={execution('unknown', { versionId: Number.NaN })} app="Google Calendar" currentVersionId={11} />);
+    expect(screen.getByTestId('execution-0')).toHaveTextContent(/Plan version could not be confirmed/);
+    expect(screen.getByTestId('execution-0')).not.toHaveTextContent(/From an earlier plan/);
   });
 
   it('labels an unverified receipt', async () => {
