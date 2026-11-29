@@ -1,366 +1,240 @@
 # Screenshot Graveyard
 
 **Where screenshots finish their unfinished business.**
+*Kiroween 2026 — Costume Contest entry*
 
-**Live demo:** <https://35-209-110-134.sslip.io/?view=world>. It uses real OpenAI
-analysis with consent and quotas, and simulated external tools.
-**Repository:** <https://github.com/emilyzdu/screenshot-graveyard>
+> *Screenshots are not just images. They are unfinished intentions.*
 
-A purpose-aware, reversible AI screenshot-management application built for
-Kiroween 2026. It is for people with a backlog of lecture slides, reference
-material, shopping ideas, and memories who need a safe way to keep, revisit,
-and eventually make use of them.
+**[▶ Live demo](https://35-209-110-134.sslip.io/?view=world)** ·
+**Demo video:** *YouTube link added at submission* ·
+**[Repository](https://github.com/emilyzdu/screenshot-graveyard)** ·
+**[Technical reference](docs/technical-reference.md)**
 
-The project treats screenshots as evidence, not disposable uploads: original
-bytes are immutable; derived artifacts retain source references; cloud AI needs
-explicit consent; and retained versions avoid silently replacing output. AI
-interpretation is user-controlled, may express uncertainty, and never claims to
-know why someone saved an image.
+<!-- Brand cover: add the final Devpost thumbnail here (docs/screenshots/final/cover.png) once provided. -->
 
-This project is explicitly **not** an OCR tool, generic organizer, to-do list,
-or decorative gallery. Its Halloween language maps to real state: active
-screenshots are **Ghosts**, archived screenshots are in **The Crypt**, **Safe
-Burial** archives, and **Resurrection** restores.
+![The illustrated graveyard: Lumi among screenshot ghosts, with the Clock Tower, Approval Altar, Memory Library, Upload Well, Crypt and Portal Hall](docs/screenshots/final/world-overview.jpg)
+<sub>The live app in gallery preview (`?demo=1`, sample ghosts), captured from the public deployment.</sub>
 
-## Status
+## The problem
 
-### Implemented
+You screenshot a lecture slide to study later, an event poster so you won't
+miss it, and an email you mean to answer. Then they disappear into the camera
+roll. Each was a small intention, and the effort of acting on it is why it
+never happens. Screenshot Graveyard uses multimodal AI to turn them into next
+steps (a calendar event, a draft reply, study notes). The AI proposes; you see
+exactly what would be sent and decide.
 
-- React/Vite Ghosts and Crypt UI for workspace bootstrap, multi-image upload,
-  owner-authorized previews, duplicate indicators, Safe Burial, Resurrection,
-  loading/error states, and refresh-backed state.
-- Anonymous server-resolved Workspaces with HttpOnly cookies, workspace-scoped
-  authorization, CSRF/Origin protections, and rate/size limits.
-- Content-authoritative upload validation, SHA-256 checksums, per-workspace
-  deduplication, private content-addressed write-once original storage, and
-  reversible archive/restore verification.
-- Backend Classification + Epitaph workflow with structured-output validation,
-  explicit consent checks, atomic persistence, operation polling, timeout
-  handling, stale-pending recovery, and per-workspace AI-call quotas.
-- Backend Study Note workflow with manual ordered selection, all-source consent
-  checks, source references, atomic generation, retained Study Note versions,
-  manual editing, reopen-original links, and Markdown export.
-- A deterministic, network-free `FakeAIAdapter`, plus an opt-in OpenAI vision
-  adapter with mocked tests, configured request deadlines, zero automatic
-  retries, bounded inputs/output tokens, and `store=False` requests.
+## The costume is the interface
 
-- External tools via Composio (AMD-2): the AI proposes a validated action plan
-  (Google Calendar event, Notion page, Gmail draft, or no action) from one
-  consented screenshot; the user edits, approves the exact version and runs
-  each action separately. Off by default (`EXTERNAL_TOOLS_MODE=off`); a
-  network-free simulated mode is available. See
-  [docs/composio-integration.md](docs/composio-integration.md).
+The Halloween theme is the interaction model, not a skin over a dashboard:
 
-### Verified (synthetic, fictional test data only)
+| Metaphor | What it means in the app |
+|---|---|
+| **Ghosts** | Each screenshot is a ghost. Its pose shows its real lifecycle state: new, studied, plan ready, waiting, working, receipt, or sleeping (archived). |
+| **Safe Burial / Resurrection** | Archive to the **Crypt** and restore. There is no delete path, and restoring checks the bytes against the original SHA-256. |
+| **Magical buildings** | Places for real tasks: **Upload Well** (intake), **Clock Tower** (calendar), **Memory Library** (study notes), **Approval Altar** (review and approve plans), **Portal Hall** (connected apps and execution records). |
+| **Lumi** | An embodied AI companion whose state is driven by the workflow itself. |
 
-- **Illustrated world:** Lumi, the six rooms and the Action Card run against the
-  live API at `?view=world`.
-- **Real OpenAI (`gpt-4.1-mini`):** a two-call smoke test, a 14-call evaluation on
-  seven synthetic screenshots, and a 2-call recheck of the prompt-injection
-  fixture. The evaluation covered a seminar, lecture notes, a reply email, a
-  photo, an ambiguous event, prompt injection and a multi-action invitation.
-  These are sanity checks, not a benchmark.
-- **Live writes through Composio, each separately authorized, on a dedicated
-  test Google account:**
-  - one Google Calendar event, independently read back with a matching private
-    delivery marker;
-  - one Gmail draft (never sent), read back with the recipient, subject and body
-    equal to the approved payload. The app labels it "unverified receipt"
-    because drafts cannot carry a delivery marker.
-- **Release image:** the Linux container with PostgreSQL 16 (migrations,
-  concurrency, foreign keys), preflight refusals, a TLS proxy, workspace
-  isolation and storage persistence.
+## Meet Lumi
 
-### Known limitations
+> *Don't just show what AI is doing. Give its actions a visible presence in the world.*
 
-- **Notion:** one Notion page was created and read back during early
-  development (Phase 4C.1), before the fail-closed permission check existed.
-  Notion execution is now refused because its required capability cannot be
-  verified (see Roadmap and limitations).
-- **Credential protection** is pattern-based (see the real-provider section).
-- **Public demo:** it uses simulated (Fake) external tools; live writes and
-  public OAuth connections stay off.
-- **Deployment:** single instance only (one worker; persistent disk).
+- **Twelve behavioural states** come from the workflow, not a timer: for
+  example *Analyzing*, *Thinking*, *Delivering*, *Confused* when a plan needs
+  your input, and *Concerned* when an outcome is unknown. She celebrates only a
+  receipt the app could verify.
+- **Embodiment without overhead:** click buildings and ghosts, or use the
+  toolbar, the keyboard (WASD or arrows, then **E**) or a plain **List view**.
+  No usability benefit is claimed; there has been no user study.
 
-## Tech stack
+<table><tr>
+<td><img src="docs/screenshots/final/upload-well.jpg" alt="Upload Well room with the upload panel and Lumi"><br><sub>Upload Well: consent is separate for each screenshot.</sub></td>
+<td><img src="docs/screenshots/final/portal-hall.jpg" alt="Portal Hall: Google Calendar connected (simulated) and execution records"><br><sub>Portal Hall: simulated apps are clearly labelled.</sub></td>
+</tr></table>
 
-- **Frontend:** React + TypeScript + Vite
-- **Backend:** Python + FastAPI (SQLAlchemy 2.x + Alembic; SQLite locally;
-  PostgreSQL is a future deployment target)
-- **Original image bytes:** private, content-addressed file storage (never
-  web-served)
-- **AI:** a single replaceable multimodal adapter with validated structured output
+## How it works
 
-## Repository structure
-
-```
-screenshot-graveyard/
-├── .kiro/
-│   ├── specs/screenshot-graveyard/   # requirements.md, design.md, tasks.md
-│   └── steering/                     # product.md, architecture.md, safety.md
-├── backend/                          # FastAPI app (app/), tests (tests/)
-│   ├── app/main.py                   # app factory + /api/health + SPA serving
-│   ├── tests/                        # pytest suite
-│   ├── pyproject.toml                # pinned deps + pytest config
-│   └── requirements.txt              # full pinned lock
-├── frontend/                         # React + TS + Vite SPA
-│   ├── src/                          # App, HealthStatus, api/client, tests
-│   ├── package.json                  # scripts + pinned deps
-│   └── vite.config.ts                # dev proxy + Vitest config
-├── docs/kiro-development-log.md      # development log + decisions
-├── LICENSE
-└── README.md
+```mermaid
+flowchart LR
+  A[Screenshot] --> B{Consent for<br/>this screenshot}
+  B -- no --> X[Nothing is sent]
+  B -- yes --> C[Multimodal understanding<br/>category · epitaph · visible facts]
+  C --> D{Plan}
+  D -- act --> F[Tool proposal<br/>Calendar event · Gmail draft · Notion page]
+  D -- needs clarification --> Q[One question]
+  D -- no action --> N[Keep as reference]
+  F --> G[Review exact payload<br/>edit = new version]
+  G --> H[Approve this version]
+  H --> I[Separate Run]
+  I --> J[Receipt<br/>verified · unverified · unknown]
 ```
 
-## Prerequisites
+Consent is re-checked at send time, and the AI's guess at your purpose is
+labelled as a guess. Dates, times and time zones are kept only when the text the
+model copied from the screenshot supports them; otherwise they are dropped and
+block approval. Every edit saves a new version, and approval is tied to it.
 
-- Node.js 20+ and npm
-- Python 3.11+ (developed on 3.13)
+![Action Card after a real OpenAI analysis of a synthetic seminar poster: category, epitaph, visible facts and guessed purpose, each labelled as AI-generated](docs/screenshots/final/action-card-analysis.jpg)
+<sub>A real OpenAI analysis on the public deployment (synthetic screenshot).</sub>
 
-## Local development
+## What makes it different
 
-### Backend
+- **Screenshots as intentions:** the unit of work is "what did you mean to do
+  with this?", not the file.
+- **Exact-payload control:** you approve one version of one payload; Run is a
+  separate step.
+- **Honest states:** "needs clarification", "unverified receipt" and "outcome
+  unknown" are shown, and Lumi reacts to them.
+- **Also included:** study notes with Markdown export, local drafts, plan
+  history, and an optional "continue automatically" mode (off by default).
 
-From `backend/`:
+## Built with Kiro
 
-1. Create a virtual environment: `python3 -m venv .venv`
-2. Install pinned dependencies: `.venv/bin/pip install -r requirements.txt`
-3. Apply the schema before the first launch: `.venv/bin/alembic upgrade head`
-4. Launch the ASGI app with the network-free fake provider and a local cookie
-   setting: `COOKIE_SECURE=0 AI_PROVIDER=fake .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`
+A solo project built with substantial AI coding assistance. **The creator**
+defined the product, requirements and safety invariants, designed the
+interaction model and Lumi, chose between architectural options, reviewed and
+manually tested every phase, authorized each live AI budget and external write,
+and accepted the release. **Kiro** did most of the implementation under that
+direction; OpenAI Codex handled some integration phases.
 
-`COOKIE_SECURE=0` is required only for local HTTP development. Production keeps
-the default secure, HTTPS-only workspace cookie. The Vite `/api` proxy preserves
-the browser's same-origin `localhost:5173` cookie contract.
+- **Specs drove the implementation:**
+  [requirements](.kiro/specs/screenshot-graveyard/requirements.md), then
+  [design](.kiro/specs/screenshot-graveyard/design.md), then
+  [tasks](.kiro/specs/screenshot-graveyard/tasks.md), each task with acceptance
+  criteria. Examples: the atomic classification and epitaph workflow
+  ([`9568e0e`](https://github.com/emilyzdu/screenshot-graveyard/commit/9568e0e))
+  and source-linked study notes
+  ([`ddad233`](https://github.com/emilyzdu/screenshot-graveyard/commit/ddad233)).
+- **Steering set the rules and the autonomy.**
+  [Safety](.kiro/steering/safety.md) holds the ten invariants, such as immutable
+  originals, consent before cloud AI and evidence-backed success.
+  [Autonomy](.kiro/steering/autonomy.md) lets Kiro run tests, builds and local
+  commits on its own, and requires explicit approval for pushes, credentials,
+  live AI calls and real external writes. Every live run went through that
+  gate.
+- **The interface evolved through three stages:** an early Ghost/Crypt interface
+  ([`e375ca9`](https://github.com/emilyzdu/screenshot-graveyard/commit/e375ca9)),
+  then a playable Pixel World with Lumi
+  ([`e366d21`](https://github.com/emilyzdu/screenshot-graveyard/commit/e366d21),
+  [planning docs](docs/pixel-world-prd.md)), then the final illustrated world
+  ([`51b81fe`](https://github.com/emilyzdu/screenshot-graveyard/commit/51b81fe)).
+- **Problems found by testing, then fixed:**
+  - A live evaluation caught the model copying a visible synthetic password.
+    Kiro added redaction before storage
+    ([`8bb4dea`](https://github.com/emilyzdu/screenshot-graveyard/commit/8bb4dea))
+    and a payload gate that blocks rather than rewrites
+    ([`ae1e70e`](https://github.com/emilyzdu/screenshot-graveyard/commit/ae1e70e)).
+  - Execution gained a fail-closed scope preflight
+    ([`19a1df5`](https://github.com/emilyzdu/screenshot-graveyard/commit/19a1df5)),
+    and a PostgreSQL schema comparison found a missing foreign key
+    ([`0d5130b`](https://github.com/emilyzdu/screenshot-graveyard/commit/0d5130b)).
 
-### Frontend
+  See the [development log](docs/kiro-development-log.md). No Kiro Hooks, MCP,
+  Powers or custom agents are claimed.
 
-From `frontend/`:
+## Technical architecture
 
-1. Install dependencies: `npm install`
-2. Start the dev server: `npm run dev` (serves the SPA and proxies `/api` to the
-   backend at `http://127.0.0.1:8000`)
-
-With both running, the UI shows health plus the implemented upload/archive/
-restore experience. The AI workflows are backend APIs today, not UI actions.
-
-## Testing
-
-Verified locally at commit
-[`b631721`](https://github.com/emilyzdu/screenshot-graveyard/commit/b6317210c7a54f3755fdf88f5ea85dfc4047fdb4):
-
-| Command | Result |
-| --- | --- |
-| `cd backend && .venv/bin/pytest` | **465 passed, 2 skipped** |
-| `cd frontend && npm test -- --run` | **33 passed** |
-| `cd frontend && npm run build` | Passed |
-| `cd frontend && npm run lint` | Passed |
-
-The skipped backend tests are intentionally gated: PostgreSQL integration and
-an opt-in live OpenAI vision smoke test. Mocked adapter tests validate request
-and schema contracts; they do **not** validate live model quality. The backend
-suite includes Hypothesis property tests for storage, lifecycle, and workspace
-isolation.
-
-## Build
-
-- **Frontend production build:** `npm run build` from `frontend/` (outputs to
-  `frontend/dist/`, which the backend serves same-origin in production).
-
-## Architecture and engineering highlights
-
-```text
-React + TypeScript + Vite SPA
-        │  /api (Vite proxy in development; same origin in production)
-FastAPI middleware → routers → services → workspace-scoped repositories
-                                      ├─ SQLAlchemy 2.x + Alembic / SQLite locally
-                                      └─ private, content-addressed original-image store
+```mermaid
+flowchart LR
+  UI[React + Vite<br/>world · Lumi · Action Card] -- same-origin /api --> API
+  subgraph Server["One container · one worker"]
+    API[FastAPI<br/>workspace cookie · CSRF · limits] --> BG[In-process operations]
+    BG --> AI[OpenAI Responses API<br/>or Fake]
+    API --> TOOLS[Composio REST<br/>or Fake]
+  end
+  API --> DB[(PostgreSQL 16)]
+  API --> VAULT[(Write-once vault)]
 ```
 
-- **Eight relational tables:** `workspace`, `content_blob`, `screenshot`,
-  `artifact`, `artifact_version`, `source_reference`, `consent_record`, and
-  `operation`.
-- **Integrity:** original bytes are SHA-256 addressed and published write-once;
-  restore recomputes and verifies the checksum. Archive state does not delete
-  bytes.
-- **Defensive image intake:** streaming size limits, signature/decode checks,
-  and decompression-bomb dimension caps treat filenames and declared MIME types
-  only as hints.
-- **Private-by-default access:** foreign resources receive generic 404s;
-  original images are never public/static files.
-- **Traceable outputs:** transactional artifact persistence, Study Note
-  versions, and source references keep derived work tied to its originals.
-- **Failure-aware AI:** `AIAdapter` isolates Fake and OpenAI implementations;
-  Pydantic validates output before persistence. `202` operations are pollable
-  through `pending`, `successful`, `failed`, and `uncertain`; successful is set
-  only after its persistence transaction commits. Work uses in-process FastAPI
-  background tasks, not a durable distributed queue, so stale pending work is
-  recovered conservatively.
+- **Stack:** FastAPI, SQLAlchemy and Alembic on PostgreSQL 16 (SQLite locally);
+  React and Vite; OpenAI `gpt-4.1-mini` (`store=False`, zero retries, per-call
+  timeouts); Composio with pinned tool versions.
+- **Deployment:** a Docker release image whose preflight refuses unsafe
+  configuration. It runs on Google Compute Engine with Caddy for HTTPS
+  ([`deploy/gcp/`](deploy/gcp/)); a [Render Blueprint](render.yaml) is also
+  provided.
+- **Prototype trade-offs:** a single instance with one worker, and in-process
+  background work instead of a durable queue. Unknown outcomes are resolved
+  conservatively and never retried automatically.
 
-## Optional real-provider configuration
+## Safety by design
 
-`AI_PROVIDER=fake` is the safe default and makes no network calls. Real mode is
-explicit and fails closed if configuration is absent or invalid:
+| Control | What it does, as tested |
+|---|---|
+| **Immutable originals and reversible archive** | Originals are written once under their SHA-256. Restore re-checks the checksum, and there is no delete path. |
+| **Per-screenshot consent** | No image is sent before consent. Consent is tied to the disclosure shown and re-checked at send time. |
+| **Exact-version approval and separate Run** | Execution is refused unless the approved content hash matches. The payload is rebuilt and compared before sending, never modified. |
+| **Deduplicated execution and receipts** | Each action is reserved before sending under a unique delivery identity, so a repeated Run is refused. Calendar events carry a private marker for verification; unknown outcomes are not retried. |
+| **Workspace isolation and fail-closed permissions** | An opaque Secure, HttpOnly, SameSite=Strict cookie, and 404 for other workspaces' resources. An app is used only when its granted permissions can be verified. |
+
+<details>
+<summary>More controls and their limits</summary>
+
+- **Credential redaction** hides recognisable passwords, codes, keys and tokens
+  in AI-written text and blocks payloads that still contain one. It is
+  pattern-based and does not recognise every secret.
+- **Bounded AI use:** quotas per day and per workspace, input and output caps,
+  and zero retries. Quotas count requests; they are not a spending cap.
+- **Grounding checks** drop unsupported dates, times and time zones. They
+  depend on the text the model copies, so they can miss or drop values.
+</details>
+
+## Verified results (synthetic test data)
+
+| Evidence | Result |
+|---|---|
+| Backend tests | **1,945 passed**, 15 gated skips ([`ae1e70e`](https://github.com/emilyzdu/screenshot-graveyard/commit/ae1e70e); macOS, Python 3.12, SQLite) |
+| Frontend tests | **783 passed**; TypeScript, ESLint (0 errors) and build pass (same commit) |
+| PostgreSQL release tests | **16 passed** on PostgreSQL 16 in Linux containers |
+| Public deployment | **19/19** external checks and **2/2** restart-persistence checks |
+| Real AI evaluation | 14 calls on 7 synthetic screenshots plus rechecks: sanity checks, not a benchmark |
+
+| Integration | Status |
+|---|---|
+| **Public demo** | Real OpenAI analysis and planning. Calendar, Gmail and Notion are **simulated** and labelled; a simulated Run creates nothing in any real account. |
+| **Google Calendar** (local release, dedicated test account) | One real event, **independently read back**; its delivery marker matched the ledger. |
+| **Gmail** (local release, dedicated test account) | One real **draft**, never sent. The app shows an *unverified receipt*; independent retrieval matched the recipient, subject and body. |
+| **Notion** | One page created and read back during early development. Live writes are **blocked** because Notion's per-connection permissions cannot be verified ([why](docs/technical-reference.md#notion-writes-are-blocked)). |
+
+<details>
+<summary>What the public deployment checks covered</summary>
+
+HTTPS with a trusted certificate and an HTTP→HTTPS redirect, health and
+production startup, cookie flags, CSRF refusals, AI refused before consent,
+cross-workspace 404s, a real OpenAI analysis, archive and restore with a
+matching SHA-256, and simulated-tool labelling. After an app restart, the
+screenshot bytes and the analysis were intact.
+</details>
+
+## Getting started
 
 ```sh
-export AI_PROVIDER=openai
-export OPENAI_API_KEY='replace-with-your-server-side-key'   # server only; never in the frontend
-export OPENAI_MODEL='gpt-4.1-mini'                          # default; any vision model with Structured Outputs
-# Only for reasoning models such as gpt-6-luna (omit for gpt-4.1-mini):
-# export OPENAI_REASONING_EFFORT=none
+# Backend (http://127.0.0.1:8000): Fake AI and Fake tools, no network calls
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/alembic upgrade head
+COOKIE_SECURE=0 AI_PROVIDER=fake EXTERNAL_TOOLS_MODE=fake .venv/bin/uvicorn app.main:app --reload --port 8000
+
+# Frontend (http://localhost:5173/?view=world)
+cd frontend && npm install && npm run dev
 ```
 
-The adapter uses the Responses API (`responses.parse` with a provider-facing
-Structured Outputs schema, image data URLs, `store=False`, zero retries, a
-per-call timeout `AI_ADAPTER_TIMEOUT_SECONDS`, and output caps
-`AI_CLASSIFICATION_MAX_OUTPUT_TOKENS`, `AI_STUDY_NOTE_MAX_OUTPUT_TOKENS`,
-`AI_EVENT_DRAFT_MAX_OUTPUT_TOKENS`). `gpt-4.1-mini` is marked deprecated by
-OpenAI (shutdown listed for Jan 14, 2027); pin a current model for longer use.
-Every AI call passes the consent-dispatch boundary (tasks.md 7.1): consent must
-be granted for the configured provider at the moment of sending, and a result
-is saved only if consent did not change while the request was out.
+Requires Node.js 20+ and Python 3.11+. Tests: `.venv/bin/pytest`, `npm test -- --run`.
+More: [technical reference](docs/technical-reference.md) · [demo operations](docs/demo-operations.md).
 
-Consent is bound to the disclosure the user saw (`GET /api/ai/disclosure`):
-a grant made under another provider's or an older disclosure never authorizes a
-request. Provider SDK and HTTP log records in this process are redacted (no
-request bodies, image data, keys or tracebacks), even at DEBUG.
+## Known limitations
 
-Live smoke test (two small requests on a generated image; costs a little):
-`RUN_LIVE_VISION_SMOKE=1 AI_PROVIDER=openai .venv/bin/python -m pytest -q tests/test_openai_vision_adapter.py -k live -s`
+- **Notion writes are blocked**, and a Notion parent page is chosen by pasting
+  its ID (there is no page picker).
+- **The public demo uses simulated tools**; public OAuth and live writes are off.
+- **Model limits seen in testing:** an occasionally omitted end time (approval
+  stays blocked until you add it), overconfidence on vague relative dates, and
+  a reproduced password, which redaction caught.
+- **Not in the UI:** AI Redo and version comparison exist as backend routes
+  only.
+- **Privacy:** after consent, the original screenshot is sent to OpenAI.
+  `store=False` is requested, but the provider may retain data for abuse
+  monitoring.
 
-Keep keys only in local/deployment environment configuration—never source,
-browser code, logs, or committed `.env` files. Obtain informed consent for each
-selected screenshot before real processing. `store=False` does not mean zero
-provider retention; review the provider's current data controls before a live
-deployment. The opt-in live smoke test above is separate from the live
-evaluations described in Status.
+## License
 
-**Diagnosing model output (known limitation).** The app keeps only the
-validated result. It does not keep the provider's raw answer or the
-`*_as_shown` evidence text, and it does not log either. So when validation
-drops a value (for example an end time the copied time text does not show),
-nobody can tell afterwards whether the model left it out, copied it wrongly or
-read it wrongly. This is deliberate: raw answers can contain any text visible
-in a private screenshot. For a future investigation, prefer a privacy-preserving
-approach over raw logging. One option is an opt-in, test-workspace-only
-diagnostic that stores, per dropped field, only the field name, the check that
-failed and a short reason code (no screenshot text, no provider payload, and a
-bounded retention period). Another is to reproduce the issue offline by
-replaying hypothetical answers through the validation code, as
-`backend/tests/test_5a2_seminar_plan_grounding.py` does.
-
-**Credential values in AI output (limited protection).** The prompts tell the
-model never to reproduce passwords, codes, keys or tokens, but in testing it
-still did. `backend/app/ai/text_redaction.py` therefore hides recognisable values
-(after an explicit label such as "password" or "verification code", plus a few
-known key and token formats) in AI-written text before it is stored. This
-covers analysis text, plan rationales, Calendar, Gmail and Notion arguments,
-event drafts and study notes. The app then shows "Sensitive credential values
-were hidden from AI-generated content." External payloads are never rewritten
-after review. A version that still contains a recognisable credential (for
-example text you typed, or a version saved before this check existed) cannot
-be approved, and the exact outgoing payload is checked again before it is
-reserved and before it is sent. Limits:
-- This is pattern matching. An unlabelled password, or a format it does not
-  know, is not recognised.
-- The original screenshot is still sent to the AI provider after you consent,
-  and is stored unchanged.
-- Rows saved before this protection are not erased or rewritten. AI-written
-  analysis text is hidden when it is shown, and older plans are blocked from
-  approval and sending.
-
-## Deploying the public demo
-
-**Live demo:** <https://35-209-110-134.sslip.io/?view=world>. It runs real OpenAI
-analysis (with consent and quotas) and simulated external tools.
-
-**Google Cloud (the live demo).** `deploy/gcp/deploy.sh <project-id>` creates
-the following, then builds and starts the stack:
-- an e2-small Compute Engine VM, a static IP and a firewall rule for ports 80 and
-  443;
-- the release image, a private PostgreSQL 16 and Caddy on one Docker network.
-  Caddy provides automatic HTTPS for the free `<ip>.sslip.io` hostname, and only
-  Caddy publishes ports.
-
-The database password is generated on the VM and the OpenAI key is entered there
-(`set-openai-key.sh`, input hidden); both are stored root-only. Production
-preflight, migrations and the one-worker server run exactly as in the release
-image.
-
-**Render (alternative).** `render.yaml` describes one Docker web service (single instance, 1 GB disk at
-`/data`) and a private Render Postgres, at about $13.55/month on Render's list
-prices.
-- **AI:** real OpenAI, with request quotas of 150 per day and 12 per workspace.
-  Set a hard spend limit on the OpenAI project; the quotas count requests, not
-  money.
-- **External tools:** simulated (Fake) and labelled as such. There are no
-  Composio credentials, no live writes and no public connections.
-- **Values entered in the Render Dashboard** (never committed):
-  - `OPENAI_API_KEY`;
-  - `DATABASE_URL`: Render's internal URL with the scheme changed to
-    `postgresql+psycopg://`;
-  - `TRUSTED_ORIGINS`: the service's `https://…onrender.com` URL.
-- **Startup:** the production preflight refuses to start on unsafe
-  configuration, then runs migrations and serves the app.
-
-## Built with Kiro — Kiroween workflow
-
-Kiro's spec-driven workflow is preserved in this repository:
-
-- [Requirements](.kiro/specs/screenshot-graveyard/requirements.md),
-  [design](.kiro/specs/screenshot-graveyard/design.md), and
-  [implementation tasks](.kiro/specs/screenshot-graveyard/tasks.md) provide
-  traceable requirements, acceptance criteria, and property-test plans.
-- [Product](.kiro/steering/product.md),
-  [architecture](.kiro/steering/architecture.md), and
-  [safety](.kiro/steering/safety.md) guide immutable-source behavior,
-  workspace isolation, consent, and scope.
-- Kiro was used for meaningful application implementation, including the
-  ClassificationService and StudyNoteService workflows, alongside the vault,
-  operations, and UI foundation. Independent reviews and regression tests were
-  used to find and correct defects.
-
-See the [Kiro development log](docs/kiro-development-log.md) for decisions and
-recorded development history. This repository does not document use of Kiro
-Hooks, MCP, Powers, or custom agents, so none is claimed here.
-
-## Roadmap and limitations
-
-- **Task 2.10:** frontend consent, classification, Study Notes, editing/export,
-  and operation status.
-- **Phase 3:** generalized append-only AI Redo, conflict handling, and version
-  comparison.
-- **UX:** further Halloween presentation and accessibility polish.
-- **Deployment:** `render.yaml` (Render Blueprint) deploys the release image
-  with Render Postgres and a persistent disk; see "Deploying the public demo".
-- **Notion writes are blocked (known limitation).** Composio's create-page tool
-  requires Notion's "Insert content" capability (`insert_content`). Notion sets
-  capabilities on the integration in its developer portal; they are not
-  requested or returned per user:
-  - the authorization URL takes no scope;
-  - the token response has no scope field;
-  - `GET /v1/users/me` reports no capabilities.
-
-  The Composio-managed Notion auth config lists no scopes. A custom Notion OAuth
-  integration does not change this. Notion's token introspection endpoint
-  returns an undocumented `scope` string, but only to the integration's own
-  client credentials and with the raw access token, which Composio holds.
-  Using it would need a new credential-handling path and empirical validation.
-  Trusting the operator's own claim about the capabilities would amount to an
-  override.
-
-  The fail-closed check therefore refuses Notion execution. Notion plans can
-  still be reviewed, edited and approved. One Notion page was created and read
-  back during early development (Phase 4C.1), before this check existed.
-
-## Links and competition notes
-
-- Repository: <https://github.com/emilyzdu/screenshot-graveyard>
-  (public at the time of this update)
-- License: [MIT](LICENSE)
-- Kiro artifacts: [`.kiro/`](.kiro/), tracked in this repository
-
-There is intentionally no live-demo URL because none has been verified. A
-complete Kiroween/Devpost submission separately requires a functional
-application URL, public YouTube demo, and Kiro-use write-up; this README is
-repository evidence, not a substitute for those submission materials.
+[MIT](LICENSE) © 2026 Emilyd07
