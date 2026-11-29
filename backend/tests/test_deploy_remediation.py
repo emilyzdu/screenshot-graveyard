@@ -418,9 +418,21 @@ def test_p1_4_dockerfile_copies_only_allowlisted_inputs():
     for line in (REPO / "Dockerfile").read_text().splitlines():
         parts = line.split()
         if parts[:1] == ["COPY"] and not any(p.startswith("--from") for p in parts):
-            sources.extend(parts[1:-1])
+            sources.extend(p for p in parts[1:-1] if not p.startswith("--"))
     assert sources and set(sources) <= allowed, set(sources) - allowed
     assert "." not in sources
+
+
+def test_runtime_sources_are_readable_by_the_runtime_user_whatever_the_host_umask():
+    """Files keep their build-context mode in the image; a restrictive host umask
+    (for example 077) would leave them unreadable by uid 10001. The runtime COPYs
+    normalize the mode instead, and never grant write access beyond the owner."""
+    lines = (REPO / "Dockerfile").read_text().splitlines()
+    for src in ("backend/requirements.txt", "backend/alembic.ini", "backend/alembic", "backend/app",
+                "/app/frontend/dist"):
+        (line,) = [ln for ln in lines if ln.startswith("COPY ") and f" {src} " in f"{ln} "]
+        assert "--chmod=u=rwX,go=rX" in line.split(), line
+    assert not any("--chmod" in ln and ("o+w" in ln or "a+w" in ln or "777" in ln or "666" in ln) for ln in lines)
 
 
 # ===================================================================== P1-5 preflight

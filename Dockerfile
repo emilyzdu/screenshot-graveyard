@@ -18,12 +18,16 @@ FROM python:3.13-slim AS app
 # The release image is production by default (P1-5); preflight refuses anything else.
 ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_HOME=/app
 WORKDIR /app
-COPY backend/requirements.txt backend/requirements.txt
+# Copied files stay root-owned and become readable by the non-root runtime user
+# whatever the build host's umask (files 644, directories 755; nothing writable).
+# Vite copies public/ files with their context mode, so dist is normalized too.
+# Symbolic --chmod needs Dockerfile syntax 1.14+ (BuildKit's built-in frontend).
+COPY --chmod=u=rwX,go=rX backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
-COPY backend/alembic.ini backend/alembic.ini
-COPY backend/alembic backend/alembic
-COPY backend/app backend/app
-COPY --from=frontend /app/frontend/dist frontend/dist
+COPY --chmod=u=rwX,go=rX backend/alembic.ini backend/alembic.ini
+COPY --chmod=u=rwX,go=rX backend/alembic backend/alembic
+COPY --chmod=u=rwX,go=rX backend/app backend/app
+COPY --from=frontend --chmod=u=rwX,go=rX /app/frontend/dist frontend/dist
 COPY deploy/start.sh deploy/start.sh
 RUN chmod 0755 deploy/start.sh && useradd --create-home --uid 10001 app
 # The persistent volume for STORAGE_ROOT must be mounted and writable by uid 10001;
