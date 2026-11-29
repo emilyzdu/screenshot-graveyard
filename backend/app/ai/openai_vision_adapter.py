@@ -53,6 +53,7 @@ from app.ai.adapter import (
 )
 from app.ai.log_redaction import install_provider_log_redaction
 from app.ai.redo_instructions import RedoInstructionsError, normalize_redo_instructions
+from app.ai.text_redaction import redact_secrets
 from app.ai.schemas import (
     EVENT_DRAFT_FIELDS,
     Category,
@@ -98,7 +99,12 @@ _SAFETY_RULES = """Safety rules (always apply):
   interpretation, and word interpretation tentatively.
 - If text is unreadable, blurred or cut off, say so; do not guess it.
 - Never invent names, dates, years, times, time zones, places, prices, URLs,
-  code or the user's reason for saving the image."""
+  code or the user's reason for saving the image.
+- Never reproduce the value of a password, one-time or verification code, PIN,
+  API key, access or refresh token, recovery or backup code, private key,
+  session credential or any other authentication secret, in any field, even
+  when it is visible. Say only that one is shown, for example "Screenshot
+  contains a visible authentication credential." """
 
 _CLASSIFICATION_PROMPT = """You analyze one screenshot for a personal screenshot archive.
 Return only the requested structured result.
@@ -352,10 +358,11 @@ def _classification_from_wire(w: _WireClassification) -> ClassificationResult:
             "category": w.category,
             "confidence": w.confidence,
             "uncertain": w.uncertain,
+            # 5A.2c: recognisable credential values are hidden before storage.
             "epitaph": {
-                "text": _bounded(e.text, _MAX_EPITAPH_TEXT, required=True),
-                "visible_facts": _bounded(e.visible_facts, _MAX_VISIBLE_FACTS) or "",
-                "inferred_intent": _bounded(e.inferred_intent, _MAX_INFERRED_INTENT),
+                "text": _bounded(redact_secrets(e.text), _MAX_EPITAPH_TEXT, required=True),
+                "visible_facts": _bounded(redact_secrets(e.visible_facts), _MAX_VISIBLE_FACTS) or "",
+                "inferred_intent": _bounded(redact_secrets(e.inferred_intent), _MAX_INFERRED_INTENT),
                 "uncertain": e.uncertain,
             },
             # P2-D: a suggestion the validated category does not allow is dropped.
@@ -823,7 +830,7 @@ def _plan_from_wire(w: _WireActionPlan, screenshot_id: int, offered: set[str]):
         blocks = {TOOL_CALENDAR: a.calendar_event, TOOL_NOTION: a.notion_page, TOOL_GMAIL: a.gmail_draft}
         if blocks[a.tool] is None or any(v is not None for k, v in blocks.items() if k != a.tool):
             raise _invalid()
-        rationale = _bounded(a.rationale, 300, required=True)
+        rationale = _bounded(redact_secrets(a.rationale), 300, required=True)
         if a.tool == TOOL_CALENDAR:
             args = {"calendar": _event_from_wire(_WireEventDraft(events=[a.calendar_event]), screenshot_id)}
         elif a.tool == TOOL_NOTION:
@@ -841,8 +848,9 @@ def _plan_from_wire(w: _WireActionPlan, screenshot_id: int, offered: set[str]):
         actions.append(PlannedAction(tool=a.tool, rationale=rationale, confidence=a.confidence, **args))
     return PlannerOutput(
         decision=w.decision,
-        rationale=_bounded(w.rationale, 500, required=True),
-        clarification_question=_bounded(w.clarification_question, 300) if w.decision == "needs_clarification" else None,
+        rationale=_bounded(redact_secrets(w.rationale), 500, required=True),
+        clarification_question=(_bounded(redact_secrets(w.clarification_question), 300)
+                                if w.decision == "needs_clarification" else None),
         actions=actions if w.decision == "act" else [],
         references=[screenshot_id],
     )

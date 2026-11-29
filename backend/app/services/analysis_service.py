@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.ai.schemas import Category, allowed_suggestion
+from app.ai.text_redaction import redact_secrets
 from app.db.repository import CrossWorkspaceError, WorkspaceRepository
 from app.services.artifact_version_service import (
     ArtifactVersionService,
@@ -232,6 +233,10 @@ class AnalysisService:
     def _build(self, screenshot_id: int, class_art, epi_art) -> AnalysisView:
         cv, c = self._current(class_art)
         ev, e = self._current(epi_art)
+        # 5A.2c: AI-written Epitaph text is served with credential values hidden,
+        # including rows stored before the fix (stored history is not rewritten).
+        # Text a person wrote (manual edits) is shown as written.
+        hide = (lambda t: t) if ev.origin == _ORIGIN_MANUAL_EDIT else redact_secrets
         try:
             return AnalysisView(
                 screenshot_id=screenshot_id,
@@ -242,9 +247,9 @@ class AnalysisService:
                 uncertain=bool(c["uncertain"]),
                 epitaph_version_number=ev.version_number,
                 epitaph_origin=ev.origin,
-                epitaph_text=str(e["text"]),
-                visible_facts=str(e.get("visible_facts", "")),
-                inferred_intent=e.get("inferred_intent"),
+                epitaph_text=hide(str(e["text"])),
+                visible_facts=hide(str(e.get("visible_facts", ""))),
+                inferred_intent=hide(e.get("inferred_intent")),
                 epitaph_uncertain=bool(e.get("uncertain", False)),
                 # P2-D: re-validated on every read (legacy rows included).
                 suggested_action=allowed_suggestion(c["category"], bool(c["uncertain"]), c.get("suggested_action")),

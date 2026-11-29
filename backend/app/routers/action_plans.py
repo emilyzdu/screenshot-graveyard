@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator
 
 from app.ai.action_plan import ARGUMENT_BLOCK
+from app.ai.text_redaction import redact_secrets
 from app.ai.provider import get_ai_adapter
 from app.db.session import get_session
 from app.routers.integrations import tools_status, workspace_or_error
@@ -136,7 +137,7 @@ def _plan_dict(v: ActionPlanVersion, artifact_current_id: int | None, workspace_
             "actionLabel": CATALOG[a.tool].label,
             "toolkitVersion": a.toolkit_version,
             "enabled": a.enabled,
-            "rationale": a.rationale,
+            "rationale": redact_secrets(a.rationale),  # 5A.2c: AI text, credentials hidden
             "confidence": a.confidence,
             "argumentBlock": block,
             "arguments": getattr(a, block).model_dump(),
@@ -158,8 +159,8 @@ def _plan_dict(v: ActionPlanVersion, artifact_current_id: int | None, workspace_
         "contentSha256": v.content_sha256,
         "screenshotId": v.source_screenshot_ids[0],
         "decision": c.decision,
-        "rationale": c.rationale,
-        "clarificationQuestion": c.clarification_question,
+        "rationale": redact_secrets(c.rationale),
+        "clarificationQuestion": redact_secrets(c.clarification_question),
         "plannerProvider": c.planner_provider,
         "toolsMode": c.tools_mode,
         "simulated": c.tools_mode == "fake",
