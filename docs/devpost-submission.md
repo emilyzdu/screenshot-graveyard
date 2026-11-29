@@ -3,8 +3,9 @@
 **Live demo:** https://35-209-110-134.sslip.io/?view=world
 **Repository:** https://github.com/emilyzdu/screenshot-graveyard
 (branch `release/kiroween-2026-final`, tag `kiroween-2026-v1`)
-**Video:** upload `frontend/.shots/demo-video/screenshot-graveyard-demo.webm`
-(about 2.5 minutes) to YouTube and paste the link here. Use this file's product story and Kiro write-up on Devpost instead of the full README. Export the README's Mermaid diagrams as images if needed, for example from mermaid.live.
+**Video:** https://youtu.be/Sy6iS4O3tRM (2:55)
+
+Use this file's product story and Kiro write-up on Devpost instead of the full README. Export the README's Mermaid diagrams as images if needed, for example from mermaid.live.
 **Category:** Kiroween 2026 — Costume Contest.
 **License:** MIT.
 

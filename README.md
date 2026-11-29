@@ -6,7 +6,7 @@
 > *Screenshots are not just images. They are unfinished intentions.*
 
 **[▶ Live demo](https://35-209-110-134.sslip.io/?view=world)** ·
-**Demo video:** *YouTube link added at submission* ·
+**[▶ Demo video](https://youtu.be/Sy6iS4O3tRM)** ·
 **[Repository](https://github.com/emilyzdu/screenshot-graveyard)** ·
 **[Technical reference](docs/technical-reference.md)**
 
