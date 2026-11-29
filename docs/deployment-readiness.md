@@ -150,10 +150,11 @@ production defaults 30 / 25), `AI_PROVIDER`, `OPENAI_MODEL`, `OPENAI_API_KEY`
 - Notion: a public integration with the same redirect domain. Conditional per
   Requirement 25.1(b).
 
-## 5. Staging verification procedure (not yet run)
+## 5. Staging verification procedure (steps 1–5 run locally; 6–7 open)
 
 Run in order on the staging service. Each step's evidence is recorded before public
-launch.
+launch. §5.1 records the local Linux container run of steps 1–5 (Phase 5A.1b). A
+hosted staging run is still required.
 
 1. **Image confidentiality:** on a machine with Docker, run
    `deploy/verify-build-context.sh`. It plants synthetic sentinels in a throwaway copy,
@@ -182,3 +183,23 @@ launch.
 7. **Application request quota:** run one minimal live check with a synthetic image,
    then confirm that `ai_budget_reached` appears at the configured
    `MAX_AI_CALLS_PER_DAY` (a request count, not a spending cap).
+
+### 5.1 Local Linux container run (Phase 5A.1b, image built from `4f81dff`)
+
+Environment: Colima (aarch64 Linux VM), Docker 29.5.2, `postgres:16`, the release
+image (`python:3.13-slim`, uid 10001), Caddy 2 with an internal CA as the TLS proxy on
+a private bridge network. No published ports. Fake AI and Fake tools only. Live writes
+off, no provider keys. Synthetic images only. This is not a hosted staging run.
+
+| Step | Result |
+|---|---|
+| 1 Image confidentiality | `deploy/verify-build-context.sh` printed `VERIFIED`. The image has no tests, `_source` art, captures, `.git`, env files, keys or databases. Files are root-owned and readable by uid 10001. |
+| 2 Preflight negatives | Each of these exited 1 before any migration: no volume, `STORAGE_ROOT` under `/tmp`, a volume not writable by uid 10001, missing `TRUSTED_ORIGINS`, `APP_ENV=development`, `AI_PROVIDER=openai` without a key, and `TRUSTED_PROXY_CIDRS=,`. |
+| 3 PostgreSQL | `test_postgres_release.py`, `test_db_postgres.py` and `test_db_migrations.py`: 16 passed, one fresh database per test. The run covered schema parity, the partial index predicates, the `f8d3c0a50003` FK, the populated downgrade and upgrade, and two-connection races for reservations, dispatch, revisions, the AI quota and the workspace lock. Over HTTP, two workspaces planning in parallel at `MAX_AI_CALLS_PER_DAY=1` got one `202` and one `429 ai_budget_reached`. `start.sh` migrated through a role whose password contains `@`, `:` and `/`. A database with a dangling `current_version_id` made `start.sh` exit 1 at `f8d3c0a50003`, with no rows changed and no value printed. |
+| 4 Proxy | Through the proxy, client A was limited after its bucket emptied, a forged left-most `X-Forwarded-For` did not help it, and client B kept its own bucket. A direct (untrusted) peer's forged `X-Forwarded-For` was ignored. |
+| 5 Storage | Uploads stopped at the cap with "Storage is full right now". A restart reconciled the counter to the same value. A volume owned by uid 10001 passed preflight; a root-owned one failed it. |
+| End-to-end smoke (HTTPS) | 28 of 28 checks passed. These covered the SPA and API on one origin, a `Secure; HttpOnly; SameSite=Strict` cookie, the CSRF refusals, refusal before consent, a Notion plan that leaves the parent for the user, an edit creating version 2, a stale-base `409`, approval before Run, a hash mismatch refusal, one simulated success, a duplicate `409`, a `404` from another workspace, and archive and restore with a matching SHA-256 and no re-execution. Data survived a container swap from `4d59b88` to `4f81dff` (migrating to `f8d3c0a50003`) and a later restart. |
+
+Not covered locally: R1, R2, R6 and R10–R12 (hosting account, managed PostgreSQL and
+volume, domain and TLS), steps 6–7 (live OpenAI and provider spend limits), and live
+Composio writes.
