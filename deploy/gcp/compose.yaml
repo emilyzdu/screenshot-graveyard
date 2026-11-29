@@ -1,0 +1,51 @@
+# Screenshot Graveyard public demo on one Compute Engine VM.
+# Same topology as the validated Phase 5A.1b staging: the release image, a
+# private PostgreSQL 16 and Caddy (automatic HTTPS) on a private bridge network.
+# Only Caddy publishes ports. Secrets live in /opt/sg/secrets (root, mode 600).
+name: sg
+networks:
+  sgnet:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+volumes:
+  pgdata: {}
+  vault: {}
+  caddy_data: {}
+  caddy_config: {}
+services:
+  pg:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: /opt/sg/secrets/pg.env
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: {sgnet: {ipv4_address: 172.30.0.5}}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sgapp -d sg"]
+      interval: 5s
+      retries: 20
+  vault-init:
+    # The named volume starts root-owned; the app runs as uid 10001.
+    image: busybox
+    volumes: [vault:/data]
+    command: ["sh", "-c", "mkdir -p /data/vault && chown -R 10001:10001 /data && chmod 700 /data"]
+    restart: "no"
+  app:
+    image: sg-app:kiroween-2026-v1
+    restart: unless-stopped
+    depends_on:
+      pg: {condition: service_healthy}
+      vault-init: {condition: service_completed_successfully}
+    env_file: [/opt/sg/app.env, /opt/sg/secrets/app-secrets.env]
+    volumes: [vault:/data]
+    networks: {sgnet: {ipv4_address: 172.30.0.20}}
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /opt/sg/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: {sgnet: {ipv4_address: 172.30.0.10}}
