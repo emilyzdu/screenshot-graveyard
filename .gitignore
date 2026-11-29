@@ -54,9 +54,6 @@ credentials.json
 *.log
 Thumbs.db
 
-# ---- Kiro transient / session data (not source) ----
-.kiro/sessions/
-**/tasks.meta.json
 
 # ---- Backend local dev DB and private storage volume ----
 backend/local.db
