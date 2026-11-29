@@ -6,9 +6,9 @@
 set -eu
 HOST=${1:?public hostname}
 export DEBIAN_FRONTEND=noninteractive
-if ! command -v docker >/dev/null 2>&1; then
+if ! command -v docker >/dev/null 2>&1 || ! docker buildx version >/dev/null 2>&1; then
   apt-get update -qq
-  apt-get install -y -qq docker.io docker-compose-v2 >/dev/null
+  apt-get install -y -qq docker.io docker-compose-v2 docker-buildx >/dev/null
   systemctl enable --now docker
 fi
 # Small VM: add swap so the frontend build has headroom.
@@ -44,7 +44,7 @@ COMPOSIO_PUBLIC_CONNECT=0
 EOF
 printf '%s {\n\tencode gzip\n\treverse_proxy 172.30.0.20:8000\n}\n' "$HOST" > /opt/sg/Caddyfile
 cd /opt/sg/src
-docker build -q -t sg-app:kiroween-2026-v1 . >/dev/null
+DOCKER_BUILDKIT=1 docker build -q -t sg-app:kiroween-2026-v1 . >/dev/null
 cp /opt/sg/src/deploy/gcp/compose.yaml /opt/sg/compose.yaml
 if grep -q '^OPENAI_API_KEY=' /opt/sg/secrets/app-secrets.env; then
   docker compose -f /opt/sg/compose.yaml up -d
