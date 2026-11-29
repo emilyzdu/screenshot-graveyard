@@ -47,22 +47,36 @@ Burial** archives, and **Resurrection** restores.
   network-free simulated mode is available. See
   [docs/composio-integration.md](docs/composio-integration.md).
 
-### Not yet verified or incomplete
+### Verified (synthetic, fictional test data only)
 
-- No live OpenAI request has been run from this repository; model behavior,
-  output quality, latency, and billing remain unverified.
-- The current frontend does **not** expose consent, classification, Study Notes,
-  editing/export, or AI operation polling (Task 2.10).
-- Generalized AI Redo, version comparison, and version-conflict handling remain
-  Phase 3 work. Retained versions currently cover the implemented Study Note
-  edit path.
-- The Ghost/Crypt interface is functional, but the full Halloween UX is not
-  complete. There is no public production deployment or live demo URL.
-- Local SQLite is tested; PostgreSQL integration, mounted-volume durability,
-  and multi-instance reliability are not yet verified.
-- External tools: no real Composio call or account write has been made.
-  `COMPOSIO_ALLOW_LIVE_WRITES` and `COMPOSIO_PUBLIC_CONNECT` stay off; the
-  public-production blockers are listed in the integration document.
+- **Illustrated world:** Lumi, the six rooms and the Action Card run against the
+  live API at `?view=world`.
+- **Real OpenAI (`gpt-4.1-mini`):** a two-call smoke test, a 14-call evaluation on
+  seven synthetic screenshots, and a 2-call recheck of the prompt-injection
+  fixture. The evaluation covered a seminar, lecture notes, a reply email, a
+  photo, an ambiguous event, prompt injection and a multi-action invitation.
+  These are sanity checks, not a benchmark.
+- **Live writes through Composio, each separately authorized, on a dedicated
+  test Google account:**
+  - one Google Calendar event, independently read back with a matching private
+    delivery marker;
+  - one Gmail draft (never sent), read back with the recipient, subject and body
+    equal to the approved payload. The app labels it "unverified receipt"
+    because drafts cannot carry a delivery marker.
+- **Release image:** the Linux container with PostgreSQL 16 (migrations,
+  concurrency, foreign keys), preflight refusals, a TLS proxy, workspace
+  isolation and storage persistence.
+
+### Known limitations
+
+- **Notion:** one Notion page was created and read back during early
+  development (Phase 4C.1), before the fail-closed permission check existed.
+  Notion execution is now refused because its required capability cannot be
+  verified (see Roadmap and limitations).
+- **Credential protection** is pattern-based (see the real-provider section).
+- **Public demo:** it uses simulated (Fake) external tools; live writes and
+  public OAuth connections stay off.
+- **Deployment:** single instance only (one worker; persistent disk).
 
 ## Tech stack
 
@@ -214,8 +228,8 @@ Keep keys only in local/deployment environment configuration—never source,
 browser code, logs, or committed `.env` files. Obtain informed consent for each
 selected screenshot before real processing. `store=False` does not mean zero
 provider retention; review the provider's current data controls before a live
-deployment. The live smoke test is opt-in; it has not been run against the
-live API in this repository (no key was available).
+deployment. The opt-in live smoke test above is separate from the live
+evaluations described in Status.
 
 **Diagnosing model output (known limitation).** The app keeps only the
 validated result. It does not keep the provider's raw answer or the
@@ -251,6 +265,24 @@ reserved and before it is sent. Limits:
   analysis text is hidden when it is shown, and older plans are blocked from
   approval and sending.
 
+## Deploying the public demo
+
+`render.yaml` describes one Docker web service (single instance, 1 GB disk at
+`/data`) and a private Render Postgres, at about $13.55/month on Render's list
+prices.
+- **AI:** real OpenAI, with request quotas of 150 per day and 12 per workspace.
+  Set a hard spend limit on the OpenAI project; the quotas count requests, not
+  money.
+- **External tools:** simulated (Fake) and labelled as such. There are no
+  Composio credentials, no live writes and no public connections.
+- **Values entered in the Render Dashboard** (never committed):
+  - `OPENAI_API_KEY`;
+  - `DATABASE_URL`: Render's internal URL with the scheme changed to
+    `postgresql+psycopg://`;
+  - `TRUSTED_ORIGINS`: the service's `https://…onrender.com` URL.
+- **Startup:** the production preflight refuses to start on unsafe
+  configuration, then runs migrations and serves the app.
+
 ## Built with Kiro — Kiroween workflow
 
 Kiro's spec-driven workflow is preserved in this repository:
@@ -279,8 +311,8 @@ Hooks, MCP, Powers, or custom agents, so none is claimed here.
 - **Phase 3:** generalized append-only AI Redo, conflict handling, and version
   comparison.
 - **UX:** further Halloween presentation and accessibility polish.
-- **Validation/deployment:** synthetic opt-in real-provider smoke validation,
-  PostgreSQL/persistent-volume verification, then a public deployment.
+- **Deployment:** `render.yaml` (Render Blueprint) deploys the release image
+  with Render Postgres and a persistent disk; see "Deploying the public demo".
 - **Notion writes are blocked (known limitation).** Composio requires the
   Notion "Insert content" capability (`insert_content`) for page creation. Notion
   sets capabilities on the integration itself; no Notion or Composio API

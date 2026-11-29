@@ -1,0 +1,75 @@
+# Render Blueprint: public hackathon demo of Screenshot Graveyard.
+# One Docker web service (single instance, persistent disk) + a private Render
+# Postgres. About $13.55/month at Render's list prices (web 0.5c-512mb $7,
+# 1 GB disk $0.25, Postgres 0.1c-256mb $6, 1 GB database storage $0.30).
+#
+# Demo policy: real OpenAI screenshot understanding under strict quotas;
+# external tools are the labelled Fake transport (no Composio credentials, no
+# live writes, no public OAuth connections). Production preflight still runs.
+#
+# Secrets and deployment-specific values use `sync: false` and are entered in
+# the Render Dashboard during Blueprint creation. Never commit them.
+services:
+  - type: web
+    runtime: docker
+    name: screenshot-graveyard
+    plan: 0.5c-512mb
+    region: oregon
+    branch: release/kiroween-2026-final
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    numInstances: 1
+    disk:
+      name: screenshot-vault
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      # Render's internal URL with the scheme changed to postgresql+psycopg://
+      - key: DATABASE_URL
+        sync: false
+      - key: STORAGE_ROOT
+        value: /data/vault
+      # https://<this service>.onrender.com, exactly as Render shows it
+      - key: TRUSTED_ORIGINS
+        sync: false
+      # Start with forwarding off; set to Render's proxy network once observed.
+      - key: TRUSTED_PROXY_CIDRS
+        value: none
+      - key: RATE_LIMIT_CAPACITY
+        value: "300"
+      - key: RATE_LIMIT_REFILL_PER_SEC
+        value: "5"
+      - key: AI_PROVIDER
+        value: openai
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4.1-mini
+      - key: AI_PROVIDER_MAX_RETRIES
+        value: "0"
+      - key: AI_ADAPTER_TIMEOUT_SECONDS
+        value: "30"
+      # Request quotas (not a spending cap; set a hard limit on the OpenAI project).
+      - key: MAX_AI_CALLS_PER_DAY
+        value: "150"
+      - key: MAX_AI_CALLS_PER_WORKSPACE
+        value: "12"
+      - key: MAX_SCREENSHOTS_PER_WORKSPACE
+        value: "10"
+      - key: MAX_TOTAL_STORAGE_BYTES
+        value: "500000000"
+      - key: EXTERNAL_TOOLS_MODE
+        value: fake
+      - key: COMPOSIO_ALLOW_LIVE_WRITES
+        value: "0"
+      - key: COMPOSIO_PUBLIC_CONNECT
+        value: "0"
+
+databases:
+  - name: screenshot-graveyard-db
+    plan: 0.1c-256mb
+    region: oregon
+    diskSizeGB: 1
+    ipAllowList: []  # private network only
