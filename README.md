@@ -281,6 +281,14 @@ Hooks, MCP, Powers, or custom agents, so none is claimed here.
 - **UX:** further Halloween presentation and accessibility polish.
 - **Validation/deployment:** synthetic opt-in real-provider smoke validation,
   PostgreSQL/persistent-volume verification, then a public deployment.
+- **Notion writes are blocked (known limitation).** Composio requires the
+  Notion "Insert content" capability (`insert_content`) for page creation. Notion
+  sets capabilities on the integration itself; no Notion or Composio API
+  reports them for a connected account, and the Composio-managed Notion auth
+  config lists no scopes. The app cannot verify the permission, so its
+  fail-closed scope check refuses Notion execution. Notion plans can still be
+  reviewed, edited and approved. Running them needs a verifiable authorization
+  source; there is no override.
 
 ## Links and competition notes
 
