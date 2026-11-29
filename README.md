@@ -267,7 +267,23 @@ reserved and before it is sent. Limits:
 
 ## Deploying the public demo
 
-`render.yaml` describes one Docker web service (single instance, 1 GB disk at
+**Live demo:** <https://35-209-110-134.sslip.io/?view=world>. It runs real OpenAI
+analysis (with consent and quotas) and simulated external tools.
+
+**Google Cloud (the live demo).** `deploy/gcp/deploy.sh <project-id>` creates
+the following, then builds and starts the stack:
+- an e2-small Compute Engine VM, a static IP and a firewall rule for ports 80 and
+  443;
+- the release image, a private PostgreSQL 16 and Caddy on one Docker network.
+  Caddy provides automatic HTTPS for the free `<ip>.sslip.io` hostname, and only
+  Caddy publishes ports.
+
+The database password is generated on the VM and the OpenAI key is entered there
+(`set-openai-key.sh`, input hidden); both are stored root-only. Production
+preflight, migrations and the one-worker server run exactly as in the release
+image.
+
+**Render (alternative).** `render.yaml` describes one Docker web service (single instance, 1 GB disk at
 `/data`) and a private Render Postgres, at about $13.55/month on Render's list
 prices.
 - **AI:** real OpenAI, with request quotas of 150 per day and 12 per workspace.
