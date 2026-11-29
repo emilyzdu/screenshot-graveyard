@@ -217,6 +217,20 @@ provider retention; review the provider's current data controls before a live
 deployment. The live smoke test is opt-in; it has not been run against the
 live API in this repository (no key was available).
 
+**Diagnosing model output (known limitation).** The app keeps only the
+validated result. It does not keep the provider's raw answer or the
+`*_as_shown` evidence text, and it does not log either. So when validation
+drops a value (for example an end time the copied time text does not show),
+nobody can tell afterwards whether the model left it out, copied it wrongly or
+read it wrongly. This is deliberate: raw answers can contain any text visible
+in a private screenshot. For a future investigation, prefer a privacy-preserving
+approach over raw logging. One option is an opt-in, test-workspace-only
+diagnostic that stores, per dropped field, only the field name, the check that
+failed and a short reason code (no screenshot text, no provider payload, and a
+bounded retention period). Another is to reproduce the issue offline by
+replaying hypothetical answers through the validation code, as
+`backend/tests/test_5a2_seminar_plan_grounding.py` does.
+
 ## Built with Kiro — Kiroween workflow
 
 Kiro's spec-driven workflow is preserved in this repository:

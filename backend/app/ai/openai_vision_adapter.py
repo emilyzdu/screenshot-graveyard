@@ -192,7 +192,17 @@ For each action fill exactly the block of its tool and set the other two to null
   Dates as YYYY-MM-DD only when day, month AND year are shown; otherwise null and
   copy the text into date_as_shown. Times as 24-hour HH:MM; time_zone an IANA
   name only if the screenshot names the zone or a city that maps to exactly one
-  zone. Copy date/time/zone text exactly into the *_as_shown fields.
+  zone.
+  Copy the date, time and time zone text exactly as written into date_as_shown,
+  time_as_shown and time_zone_as_shown, character for character: every digit,
+  separator and dash. When a time range is shown, copy the whole range (start AND
+  end) into time_as_shown and fill both start_time and end_time; end_date is
+  required for end_time and equals start_date for a one-day range.
+  Every normalized date, time and time zone must match its *_as_shown text: the
+  application discards any value that text does not support. Never invent or
+  complete a date, year, time or time zone that is not shown. If an essential
+  detail cannot be established from the screenshot, leave it null; if that
+  leaves the event unclear, answer "needs_clarification" with one short question.
 - notion_page: a concise title and a faithful Markdown body of the visible
   content. Do not add content that is not shown; mark unreadable parts [unreadable].
 - gmail_draft: a subject and a plain-text body. recipient_email only when one
