@@ -329,14 +329,25 @@ Hooks, MCP, Powers, or custom agents, so none is claimed here.
 - **UX:** further Halloween presentation and accessibility polish.
 - **Deployment:** `render.yaml` (Render Blueprint) deploys the release image
   with Render Postgres and a persistent disk; see "Deploying the public demo".
-- **Notion writes are blocked (known limitation).** Composio requires the
-  Notion "Insert content" capability (`insert_content`) for page creation. Notion
-  sets capabilities on the integration itself; no Notion or Composio API
-  reports them for a connected account, and the Composio-managed Notion auth
-  config lists no scopes. The app cannot verify the permission, so its
-  fail-closed scope check refuses Notion execution. Notion plans can still be
-  reviewed, edited and approved. Running them needs a verifiable authorization
-  source; there is no override.
+- **Notion writes are blocked (known limitation).** Composio's create-page tool
+  requires Notion's "Insert content" capability (`insert_content`). Notion sets
+  capabilities on the integration in its developer portal; they are not
+  requested or returned per user:
+  - the authorization URL takes no scope;
+  - the token response has no scope field;
+  - `GET /v1/users/me` reports no capabilities.
+
+  The Composio-managed Notion auth config lists no scopes. A custom Notion OAuth
+  integration does not change this. Notion's token introspection endpoint
+  returns an undocumented `scope` string, but only to the integration's own
+  client credentials and with the raw access token, which Composio holds.
+  Using it would need a new credential-handling path and empirical validation.
+  Trusting the operator's own claim about the capabilities would amount to an
+  override.
+
+  The fail-closed check therefore refuses Notion execution. Notion plans can
+  still be reviewed, edited and approved. One Notion page was created and read
+  back during early development (Phase 4C.1), before this check existed.
 
 ## Links and competition notes
 
