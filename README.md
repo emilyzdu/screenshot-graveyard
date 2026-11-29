@@ -2,6 +2,10 @@
 
 **Where screenshots finish their unfinished business.**
 
+**Live demo:** <https://35-209-110-134.sslip.io/?view=world>. It uses real OpenAI
+analysis with consent and quotas, and simulated external tools.
+**Repository:** <https://github.com/emilyzdu/screenshot-graveyard>
+
 A purpose-aware, reversible AI screenshot-management application built for
 Kiroween 2026. It is for people with a backlog of lecture slides, reference
 material, shopping ideas, and memories who need a safe way to keep, revisit,
