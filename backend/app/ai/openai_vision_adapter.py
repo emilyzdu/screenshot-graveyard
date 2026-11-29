@@ -379,12 +379,14 @@ def _study_note_from_wire(w: _WireStudyNote, references: list[int]) -> StudyNote
                 continue  # an empty item carries nothing
             if len(v) > limit:
                 raise _invalid()
-            out.append(v if verbatim else v.strip())  # code keeps its exact whitespace
+            # 5A.2c/5A.3a: recognisable credential values are hidden before storage;
+            # code keeps its exact whitespace and identifiers (code mode).
+            out.append(redact_secrets(v, code=True) if verbatim else redact_secrets(v.strip()))
         return out
 
     return StudyNoteResult.model_validate(
         {
-            "topic": _bounded(w.topic, _MAX_TOPIC, required=True),
+            "topic": _bounded(redact_secrets(w.topic), _MAX_TOPIC, required=True),
             "main_concepts": items(w.main_concepts, _MAX_NOTE_ITEM),
             "extracted_code": items(w.extracted_code, _MAX_CODE_ITEM, verbatim=True),
             "code_explanations": items(w.code_explanations, _MAX_NOTE_ITEM),
@@ -697,15 +699,15 @@ def _event_from_wire(w: _WireEventDraft, screenshot_id: int) -> EventDraftResult
     if events:
         e = events[0]
         values.update(
-            title=_bounded(e.title, 200),
+            title=_bounded(redact_secrets(e.title), 200),
             start_date=e.start_date,
             start_time=e.start_time,
             end_date=e.end_date,
             end_time=e.end_time,
             all_day=e.all_day,
             time_zone=_bounded(e.time_zone, 64),
-            location=_bounded(e.location, 300),
-            description=_bounded(e.description, 1500),
+            location=_bounded(redact_secrets(e.location), 300),
+            description=_bounded(redact_secrets(e.description), 1500),
         )
         date_shown = _bounded(e.date_as_shown, _MAX_SHOWN_TEXT)
         time_shown = _bounded(e.time_as_shown, _MAX_SHOWN_TEXT)
@@ -789,6 +791,8 @@ def _event_from_wire(w: _WireEventDraft, screenshot_id: int) -> EventDraftResult
             notes.append(f"Time shown: {time_shown}.")
         uncertain = [f for f in dict.fromkeys([*e.uncertain_fields, *uncertain]) if values[f] is not None]
     if notes:
+        # The notes quote text as shown; hide credential values there too.
+        notes = [redact_secrets(n) for n in notes]
         values["description"] = "\n".join([*( [values["description"]] if values["description"] else []), *notes])
         if len(values["description"]) > 2000:
             raise _invalid()
@@ -835,16 +839,17 @@ def _plan_from_wire(w: _WireActionPlan, screenshot_id: int, offered: set[str]):
             args = {"calendar": _event_from_wire(_WireEventDraft(events=[a.calendar_event]), screenshot_id)}
         elif a.tool == TOOL_NOTION:
             page = a.notion_page
-            args = {"notion": NotionPageArgs(title=_bounded(page.title, 200, required=True),
-                                             markdown=_bounded(page.markdown, 8000) or "")}
+            args = {"notion": NotionPageArgs(title=_bounded(redact_secrets(page.title), 200, required=True),
+                                             markdown=_bounded(redact_secrets(page.markdown), 8000) or "")}
         else:
             mail = a.gmail_draft
             try:
                 recipient = GmailDraftArgs(recipient_email=_bounded(mail.recipient_email, 254)).recipient_email
             except ValidationError:
                 recipient = None  # not one plain address: left for the user
-            args = {"gmail": GmailDraftArgs(recipient_email=recipient, subject=_bounded(mail.subject, 200) or "",
-                                            body=_bounded(mail.body, 8000) or "")}
+            args = {"gmail": GmailDraftArgs(recipient_email=recipient,
+                                            subject=_bounded(redact_secrets(mail.subject), 200) or "",
+                                            body=_bounded(redact_secrets(mail.body), 8000) or "")}
         actions.append(PlannedAction(tool=a.tool, rationale=rationale, confidence=a.confidence, **args))
     return PlannerOutput(
         decision=w.decision,

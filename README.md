@@ -231,6 +231,26 @@ bounded retention period). Another is to reproduce the issue offline by
 replaying hypothetical answers through the validation code, as
 `backend/tests/test_5a2_seminar_plan_grounding.py` does.
 
+**Credential values in AI output (limited protection).** The prompts tell the
+model never to reproduce passwords, codes, keys or tokens, but in testing it
+still did. `backend/app/ai/text_redaction.py` therefore hides recognisable values
+(after an explicit label such as "password" or "verification code", plus a few
+known key and token formats) in AI-written text before it is stored. This
+covers analysis text, plan rationales, Calendar, Gmail and Notion arguments,
+event drafts and study notes. The app then shows "Sensitive credential values
+were hidden from AI-generated content." External payloads are never rewritten
+after review. A version that still contains a recognisable credential (for
+example text you typed, or a version saved before this check existed) cannot
+be approved, and the exact outgoing payload is checked again before it is
+reserved and before it is sent. Limits:
+- This is pattern matching. An unlabelled password, or a format it does not
+  know, is not recognised.
+- The original screenshot is still sent to the AI provider after you consent,
+  and is stored unchanged.
+- Rows saved before this protection are not erased or rewritten. AI-written
+  analysis text is hidden when it is shown, and older plans are blocked from
+  approval and sending.
+
 ## Built with Kiro — Kiroween workflow
 
 Kiro's spec-driven workflow is preserved in this repository:

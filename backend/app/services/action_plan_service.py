@@ -79,7 +79,7 @@ from app.services.operation_service import (
 from app.services.preparation_service import key_prefix as preparation_key_prefix
 from app.services.vault_service import ScreenshotNotFoundError as VaultScreenshotNotFoundError
 from app.services.vault_service import VaultService, VaultServiceError
-from app.tools.arguments import action_problems
+from app.tools.arguments import action_problems, credential_problems
 from app.tools.catalog import CATALOG, FORBIDDEN_TAGS, TOOLKIT_LABELS
 from app.tools.provider import get_tool_transport
 from app.tools.transport import ToolTransport, ToolTransportError
@@ -645,6 +645,8 @@ def plan_eligibility(view: ActionPlanVersion) -> tuple[list[dict], list[str], li
     for a in enabled:
         for p in action_problems(a):
             reasons.append({"field": f"a{a.index}.{p['field']}", "code": "missing", "message": p["message"]})
+        for p in credential_problems(a):
+            reasons.append({"field": f"a{a.index}.{p['field']}", "code": "sensitive_content", "message": p["message"]})
         if a.destination is None:
             reasons.append({"field": f"a{a.index}", "code": "connection_required",
                             "message": f"Connect {TOOLKIT_LABELS[a.toolkit]} first, then save the plan again."})

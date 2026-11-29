@@ -36,8 +36,9 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from app.ai.action_plan import TOOL_CALENDAR, TOOL_GMAIL, TOOL_NOTION
-from app.tools.catalog import CATALOG
+from app.ai.action_plan import ARGUMENT_BLOCK, TOOL_CALENDAR, TOOL_GMAIL, TOOL_NOTION
+from app.ai.text_redaction import contains_credential
+from app.tools.catalog import CATALOG, TOOLKIT_LABELS
 
 DELIVERY_MARKER = "sgDeliveryKey"
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_\-:.@]{1,256}$")
@@ -109,6 +110,43 @@ def action_problems(action) -> list[dict]:
         if not action.gmail.subject and not action.gmail.body:
             problems.append({"field": "body", "message": "Add a subject or a message."})
     return problems
+
+
+CREDENTIAL_MESSAGE = ("This looks like a password, code, key or token. Remove it, save, and approve the new "
+                      "version: it would be sent to {app}.")
+
+
+def credential_problems(action) -> list[dict]:
+    """Fields of this action that hold a recognisable credential (5A.3a).
+
+    Detection only: nothing is rewritten. Generated text is redacted before it
+    is stored, so this fires for text a person typed, for versions saved before
+    that redaction existed, or for a structured field that holds a credential.
+    Any hit blocks approval and execution until the field is corrected.
+    """
+    block = getattr(action, ARGUMENT_BLOCK.get(action.tool, ""), None)
+    if block is None:
+        return []
+    app = TOOLKIT_LABELS.get(CATALOG[action.tool].toolkit, "the app") if action.tool in CATALOG else "the app"
+    return [
+        {"field": field, "message": CREDENTIAL_MESSAGE.format(app=app)}
+        for field, value in block.model_dump().items()
+        if isinstance(value, str) and contains_credential(value)
+    ]
+
+
+def payload_credential_fields(arguments: Any, _path: str = "") -> list[str]:
+    """Paths of string values in the EXACT outgoing payload that hold a credential.
+
+    Checked on the payload that would be sent; it is never modified here.
+    """
+    if isinstance(arguments, str):
+        return [_path or "value"] if contains_credential(arguments) else []
+    if isinstance(arguments, dict):
+        return [p for k, v in arguments.items() for p in payload_credential_fields(v, f"{_path}.{k}" if _path else str(k))]
+    if isinstance(arguments, (list, tuple)):
+        return [p for i, v in enumerate(arguments) for p in payload_credential_fields(v, f"{_path}[{i}]")]
+    return []
 
 
 def build_arguments(action, key: str) -> dict[str, Any]:

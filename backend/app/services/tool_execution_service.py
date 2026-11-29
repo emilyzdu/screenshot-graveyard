@@ -85,6 +85,7 @@ from app.tools.arguments import (
     build_arguments,
     delivery_key,
     extract_receipt,
+    payload_credential_fields,
     scope_key,
 )
 from app.tools.catalog import CATALOG, TOOLKIT_LABELS
@@ -138,6 +139,12 @@ class ExecutionStaleVersionError(ExecutionError):
 
 class ExecutionIncompleteError(ExecutionError):
     code, message = "action_not_ready", "This action is incomplete or turned off"
+
+
+class ExecutionSensitiveContentError(ExecutionError):
+    code, message = ("sensitive_content",
+                     "This action contains what looks like a password, code, key or token. "
+                     "Remove it, save, and approve the new version")
 
 
 class ExecutionReconnectError(ExecutionError):
@@ -395,6 +402,9 @@ class ToolExecutionService:
             scope = scope_key(self._workspace_id, screenshot_id, action)
             key = delivery_key(self._workspace_id, screenshot_id, action)
             arguments = build_arguments(action, key)
+            # 5A.3a: the exact payload that would be sent is checked, never rewritten.
+            if payload_credential_fields(arguments):
+                raise ExecutionSensitiveContentError()
             self._session.rollback()
         except ActionPlanNotFoundError as exc:
             self._session.rollback()
@@ -593,6 +603,8 @@ class ToolExecutionService:
                     raise ExecutionStaleVersionError()
                 if arguments_sha256(build_arguments(action, key)) != args_sha:
                     raise ExecutionStaleVersionError()
+                if payload_credential_fields(reservation.arguments):
+                    raise ExecutionSensitiveContentError()  # cancelled before sending, never modified
                 self._require_connection_locked(connection_id, account_id, toolkit)
             except (ExecutionError, ArgumentError, ActionPlanNotFoundError, ActionPlanUnavailableError) as exc:
                 refusal = getattr(exc, "message", "the plan changed")

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CREDENTIAL_HIDDEN_NOTICE, hasHiddenCredential } from '../ai/hiddenValueNotice';
 import {
   classifyScreenshot,
   getAnalysis,
@@ -705,6 +706,12 @@ export function RevivePanel({
                       ? 'Not meaningful: the Fake AI returns a fixed placeholder value.'
                       : 'Not shown: the provider of this result was not recorded, so its confidence cannot be interpreted.'}
             </dd>
+            {hasHiddenCredential(ready.epitaph.text, ready.epitaph.visibleFacts, ready.epitaph.inferredIntent) && (
+              <>
+                <dt>Notice</dt>
+                <dd role="note" data-testid="credential-hidden-notice">{CREDENTIAL_HIDDEN_NOTICE}</dd>
+              </>
+            )}
             <dt>Epitaph</dt>
             <dd>{ready.epitaph.text}</dd>
             <dt>Visible facts</dt>

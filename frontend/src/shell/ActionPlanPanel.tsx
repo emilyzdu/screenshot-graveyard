@@ -1,4 +1,5 @@
 import type { InitialPlanReads } from '../api/initialPlanReads';
+import { CREDENTIAL_HIDDEN_NOTICE, hasHiddenCredential } from '../ai/hiddenValueNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { approveVersion, type ProviderMode, type VersionInfo } from '../api/ai';
 import {
@@ -384,6 +385,9 @@ export function ActionPlanPanel({ screenshotId, providerMode, onActivity, emphas
           </p>
           <p data-testid="plan-rationale">{plan.rationale}</p>
           {plan.clarificationQuestion && <p role="note"><strong>Question:</strong> {plan.clarificationQuestion}</p>}
+          {hasHiddenCredential(plan.rationale, plan.clarificationQuestion, plan.actions.map((a) => [a.rationale, a.arguments])) && (
+            <p role="note" data-testid="credential-hidden-notice">{CREDENTIAL_HIDDEN_NOTICE}</p>
+          )}
           {plan.actions.map((a) => {
             const execs = execution?.tool === a.tool
               ? [...a.deliveryHistory.filter((e) => e.executionId !== execution.executionId), execution]

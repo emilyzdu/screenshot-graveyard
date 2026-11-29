@@ -259,3 +259,23 @@ describe('parseExecution', () => {
     expect(parseExecution({ ...base, status: 'delivered' })).toBeNull();
   });
 });
+
+describe('ActionPlanPanel hidden-credential notice (5A.3a)', () => {
+  const NOTICE = /Sensitive credential values were hidden from AI-generated content/;
+
+  it('appears only when the server hid a value in the plan, and never shows a secret', async () => {
+    const hidden = plan();
+    hidden.actions[0].arguments = { ...hidden.actions[0].arguments, description: 'Door code: [credential hidden]' };
+    tools.getActionPlan.mockResolvedValue({ ok: true, data: hidden });
+    render(<ActionPlanPanel screenshotId={3} providerMode="openai" />);
+    expect(await screen.findByTestId('credential-hidden-notice')).toHaveTextContent(NOTICE);
+    expect(screen.getByTestId('credential-hidden-notice')).toHaveTextContent('Review the details before approving.');
+  });
+
+  it('is absent for an ordinary plan', async () => {
+    tools.getActionPlan.mockResolvedValue({ ok: true, data: plan() });
+    render(<ActionPlanPanel screenshotId={3} providerMode="openai" />);
+    await screen.findByTestId('plan-rationale');
+    expect(screen.queryByTestId('credential-hidden-notice')).not.toBeInTheDocument();
+  });
+});

@@ -55,7 +55,14 @@ from app.services.tool_execution_service import (
     ExecutionView,
     ToolExecutionService,
 )
-from app.tools.arguments import ArgumentError, action_problems, build_arguments, delivery_key, scope_key
+from app.tools.arguments import (
+    ArgumentError,
+    action_problems,
+    build_arguments,
+    credential_problems,
+    delivery_key,
+    scope_key,
+)
 from app.tools.catalog import CATALOG, TOOLKIT_LABELS
 
 _STATUS_BY_CODE = {
@@ -63,6 +70,7 @@ _STATUS_BY_CODE = {
     "version_conflict": 409, "action_not_ready": 409, "reconnect_required": 409,
     "screenshot_archived": 409, "already_executed": 409, "service_unavailable": 503,
     "execution_refused": 409, "scope_missing": 409, "scope_unverifiable": 409,
+    "sensitive_content": 409,
 }
 
 
@@ -141,7 +149,7 @@ def _plan_dict(v: ActionPlanVersion, artifact_current_id: int | None, workspace_
             "confidence": a.confidence,
             "argumentBlock": block,
             "arguments": getattr(a, block).model_dump(),
-            "problems": action_problems(a),
+            "problems": action_problems(a) + credential_problems(a),
             "destination": ({"connectionId": a.destination.connection_id, "simulated": a.destination.mode == "fake"}
                             if a.destination else None),
             # Exactly what would be sent if this version is approved and authorized.
