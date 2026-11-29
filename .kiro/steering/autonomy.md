@@ -68,3 +68,29 @@ If Kiro's permission system keeps requiring approval for routine commands, do no
 ask for the same authorization repeatedly. Instead, explain to the owner how to
 add those commands to the trusted-command permissions (e.g. Kiro IDE's
 Trusted Commands setting) or to enable Autopilot mode.
+
+## Release sprint: efficient execution mode
+> Added by the project owner for the final hackathon release sprint. Applies to
+> the current and later release tasks. It never overrides `safety.md`, the
+> approved specs, or Kiro's mandatory security controls.
+- Reuse established findings and previously verified implementation details.
+- Do not repeatedly audit unchanged modules.
+- Run focused regression tests for small changes.
+- Run full regression suites at major release checkpoints, or immediately when
+  changes affect security-critical boundaries.
+- Do not rebuild Docker images unless relevant runtime files, dependencies or
+  deployment configuration changed.
+- Reuse existing isolated infrastructure where safe.
+- Batch independent read-only operations when practical.
+- Avoid unnecessary documentation updates during implementation.
+- Do not investigate unrelated warnings or non-blocking defects.
+- Do not add new features or expand the approved task scope.
+- Keep intermediate updates short.
+- Produce concise final reports covering changes, verification, blockers and
+  the next required action.
+- Continue autonomously through routine development operations.
+- Stop only for genuine blockers, required security authorizations or phase
+  completion.
+Preserve all existing safety invariants, consent requirements, exact-payload
+approval, scope verification, execution deduplication and unknown-outcome
+protection. Never skip security-critical checks to save time.
