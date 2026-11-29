@@ -62,3 +62,29 @@ def test_migration_creates_full_schema_from_zero(tmp_path, monkeypatch):
     command.downgrade(cfg, "base")
     insp2 = inspect(create_engine(db_url))
     assert not EXPECTED_TABLES.issubset(set(insp2.get_table_names()))
+
+
+def _current_version_fks(db_url: str) -> list[dict]:
+    eng = create_engine(db_url)
+    try:
+        return [fk for fk in inspect(eng).get_foreign_keys("artifact")
+                if fk["constrained_columns"] == ["current_version_id"]]
+    finally:
+        eng.dispose()
+
+
+def test_artifact_current_version_fk_migration_is_a_sqlite_no_op(tmp_path, monkeypatch):
+    """f8d3c0a50003 adds the FK on PostgreSQL only. On SQLite the initial
+    migration already created it inline, so upgrade and downgrade change nothing."""
+    db_url = f"sqlite:///{(tmp_path / 'fk.db').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    cfg = _alembic_config(db_url)
+
+    command.upgrade(cfg, "f8d3c0a50002")
+    before = _current_version_fks(db_url)
+    assert len(before) == 1 and before[0]["referred_table"] == "artifact_version"
+
+    command.upgrade(cfg, "f8d3c0a50003")
+    assert _current_version_fks(db_url) == before
+    command.downgrade(cfg, "f8d3c0a50002")
+    assert _current_version_fks(db_url) == before
