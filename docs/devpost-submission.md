@@ -2,7 +2,7 @@
 
 **Live demo:** https://35-209-110-134.sslip.io/?view=world
 **Repository:** https://github.com/emilyzdu/screenshot-graveyard
-(branch `release/kiroween-2026-final`, tag `kiroween-2026-v1`)
+(branch `release/kiroween-2026-final`, tag `kiroween-2026-submission-r2`)
 **Video:** https://youtu.be/Sy6iS4O3tRM (2:55)
 
 Use this file's product story and Kiro write-up on Devpost instead of the full README. Export the README's Mermaid diagrams as images if needed, for example from mermaid.live.
@@ -85,5 +85,5 @@ uncertainty.
   per workspace. External tools are simulated and labelled, with no real
   accounts and no live writes.
 - **Live Calendar and Gmail writes:** verified locally on a dedicated test
-  account. The sanitized evidence appears at the end of the video.
+  account. The sanitized evidence appears in the video at about 1:40–2:00.
 - **Test data:** all synthetic; names, addresses and dates are fictional.
